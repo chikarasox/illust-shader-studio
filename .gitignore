@@ -1,0 +1,12 @@
+# OS生成ファイル
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# エディタ・一時ファイル
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*.bak

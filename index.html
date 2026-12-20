@@ -1,0 +1,3708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Illust Shader Studio — イラスト質感・色味加工ツール</title>
+  <style>
+    /* =========================================================
+       カラー変数・ベーススタイル（イラストの色味を邪魔しないダークグレー基調）
+       ========================================================= */
+    :root {
+      --bg-app: #121316;
+      --bg-surface: #1a1c21;
+      --bg-panel: #181a1f;
+      --bg-card: #22252c;
+      --bg-card-hover: #2a2e37;
+      --bg-input: #14161a;
+      --border: #2c303a;
+      --border-strong: #3e4452;
+      --text-primary: #e8eaef;
+      --text-secondary: #9aa1b0;
+      --text-muted: #6c7382;
+      --accent: #6c8cff;
+      --accent-hover: #839eff;
+      --accent-soft: rgba(108, 140, 255, 0.16);
+      --danger: #e25c6b;
+      --danger-soft: rgba(226, 92, 107, 0.16);
+      --success: #4cc38a;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --header-h: 54px;
+      --panel-w: 380px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* スクロールバー */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #313540;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #454b5a;
+    }
+
+    /* =========================================================
+       レイアウト構造
+       ========================================================= */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      height: var(--header-h);
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4b6cb7 0%, #6c8cff 50%, #9ab6ff 100%);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(108, 140, 255, 0.35);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: 6px;
+      font-weight: 400;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .image-badge {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 280px;
+    }
+
+    .image-badge-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* ボタン共通 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11.5px;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-card);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #b7c8ff;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      height: 24px;
+      width: 24px;
+      padding: 0;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+    }
+
+    .btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    /* メインワークスペース */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       左〜中央：プレビューエリア
+       ========================================================= */
+    .preview-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: radial-gradient(circle at 50% 45%, #191b20 0%, #111216 100%);
+      position: relative;
+    }
+
+    .canvas-viewport {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 24px 12px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* 透過画像用の控えめな市松模様＋キャンバス枠 */
+    .canvas-frame {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      background-image:
+        linear-gradient(45deg, #1b1d22 25%, transparent 25%),
+        linear-gradient(-45deg, #1b1d22 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1b1d22 75%),
+        linear-gradient(-45deg, transparent 75%, #1b1d22 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #14161a;
+    }
+
+    #previewCanvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    /* Before / After 分割比較オーバーレイ */
+    .split-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .split-overlay.active {
+      display: block;
+      pointer-events: auto;
+      cursor: ew-resize;
+    }
+
+    .split-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.75);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: rgba(24, 26, 31, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      color: #ffffff;
+      pointer-events: none;
+    }
+
+    .split-tag {
+      position: absolute;
+      top: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      background: rgba(18, 19, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f0f2f7;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+
+    .split-tag.before { left: 12px; }
+    .split-tag.after { right: 12px; }
+
+    /* 長押し比較時のバッジ */
+    .hold-badge {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(18, 19, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+
+    .hold-badge.visible {
+      opacity: 1;
+    }
+
+    /* ドラッグ＆ドロップ受け入れオーバーレイ */
+    .drop-overlay {
+      position: absolute;
+      inset: 14px;
+      border-radius: var(--radius-lg);
+      border: 2px dashed var(--accent);
+      background: rgba(18, 22, 32, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .drop-overlay.visible {
+      display: flex;
+    }
+
+    .drop-overlay-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .drop-overlay-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    /* プレビュー下部ツールバー */
+    .preview-toolbar {
+      flex-shrink: 0;
+      padding: 10px 20px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-text {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================
+       右側コントロールパネル
+       ========================================================= */
+    .control-panel {
+      width: var(--panel-w);
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* セクション共通 */
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .section-title-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .section-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: -6px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      width: 100%;
+    }
+
+    /* プレビュー下部：横並びプリセットドック（雰囲気エフェクト／色味・トーン） */
+    .preset-dock {
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .preset-dock-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .preset-dock-meta {
+      width: 112px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .preset-dock-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .preset-dock-clear {
+      background: transparent;
+      border: none;
+      padding: 0 2px;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .preset-dock-clear:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+    }
+
+    /* プリセットカード（横一列スリムストリップ・狭い幅では横スクロール） */
+    .preset-strip {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .preset-card {
+      position: relative;
+      flex: 1 0 108px;
+      min-width: 104px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-primary);
+      font-family: inherit;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+      overflow: hidden;
+    }
+
+    .preset-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .preset-card.active {
+      border-color: var(--accent);
+      background: rgba(108, 140, 255, 0.14);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .preset-swatch {
+      height: 22px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+
+    .preset-swatch::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.15) 100%);
+      pointer-events: none;
+    }
+
+    .preset-name {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.25;
+      padding: 0 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preset-card.active .preset-name {
+      color: #dce5ff;
+    }
+
+    /* フィルター強度（メインカード） */
+    .intensity-card {
+      background: linear-gradient(180deg, rgba(108, 140, 255, 0.1) 0%, rgba(34, 37, 44, 0.7) 100%);
+      border: 1px solid rgba(108, 140, 255, 0.32);
+      border-radius: var(--radius-md);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* スライダーコントロール */
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .slider-label:hover {
+      color: var(--text-primary);
+    }
+
+    .slider-sub-hint {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .slider-value {
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      min-width: 44px;
+      text-align: right;
+      cursor: pointer;
+    }
+
+    .slider-value:hover {
+      border-color: var(--border-strong);
+    }
+
+    .slider-right-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-mini:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-mini svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    /* 独立・配色パターンカスタムパネル */
+    .palette-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 11px;
+      margin-top: 4px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .palette-panel.active {
+      background: linear-gradient(180deg, rgba(108, 140, 255, 0.09) 0%, rgba(34, 37, 44, 0.92) 100%);
+      border-color: rgba(108, 140, 255, 0.42);
+    }
+
+    .palette-status-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .palette-panel.active .palette-status-badge {
+      background: var(--accent-soft);
+      border-color: rgba(108, 140, 255, 0.45);
+      color: #c8d6ff;
+    }
+
+    .palette-controls-body {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: opacity 0.15s ease;
+    }
+
+    .palette-panel:not(.active) .palette-controls-body {
+      opacity: 0.62;
+    }
+
+    .palette-panel:not(.active) .palette-controls-body:hover {
+      opacity: 0.95;
+    }
+
+    .cyber-palette-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .cyber-palette-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .cyber-palette-btn:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .cyber-palette-btn.active {
+      border-color: var(--accent);
+      background: rgba(108, 140, 255, 0.16);
+      color: #dce5ff;
+    }
+
+    .cyber-palette-dots {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .cyber-palette-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .cyber-palette-dot + .cyber-palette-dot {
+      margin-left: -4px;
+    }
+
+    .cyber-palette-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cyber-pickers-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .color-chip-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 6px;
+    }
+
+    .color-chip-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .color-chip-control {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .color-chip-control input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .color-chip-control input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .color-chip-control input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 3px;
+    }
+
+    .color-chip-hex {
+      font-size: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    input[type="range"].track-hue {
+      background: linear-gradient(90deg, #ff4b4b 0%, #ffe63b 17%, #38ff7a 33%, #24e8ff 50%, #5b78ff 67%, #e04dff 83%, #ff4b4b 100%);
+    }
+
+    /* カスタムレンジ入力 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #2b2f3a;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e8ecf5;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.14);
+      background: #ffffff;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e8ecf5;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    /* 色温度・色かぶりのグラデーショントラック */
+    input[type="range"].track-temp {
+      background: linear-gradient(90deg, #4b82d6 0%, #3a3f4c 50%, #e5a94c 100%);
+    }
+    input[type="range"].track-tint {
+      background: linear-gradient(90deg, #4cb87a 0%, #3a3f4c 50%, #d465b2 100%);
+    }
+
+    /* カスタムプリセット保存エリア */
+    .custom-save-form {
+      display: flex;
+      gap: 6px;
+    }
+
+    .text-input {
+      flex: 1;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+      user-select: text;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+    }
+
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .custom-preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .custom-preset-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .custom-preset-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    .custom-preset-main {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .custom-preset-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .custom-preset-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 12px 8px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    /* トースト通知（プレビュー上部中央に表示してボタンやプリセットと重ならないように） */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: calc((100vw - var(--panel-w)) / 2);
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(30, 34, 44, 0.94);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 12px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* レスポンシブ対応（狭い画面では縦積み） */
+    @media (max-width: 900px) {
+      html, body {
+        overflow: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+      }
+      .workspace {
+        flex-direction: column;
+        overflow: visible;
+      }
+      .preview-stage {
+        min-height: 55vh;
+      }
+      .preset-dock-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+      }
+      .preset-dock-meta {
+        width: auto;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toast {
+        left: 50%;
+      }
+      .control-panel {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      .brand-sub, .image-badge {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">Illust Shader Studio</span>
+          <span class="brand-sub">WebGL 色味・質感エフェクト加工</span>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <div class="image-badge" id="imageInfoBadge" title="現在の画像情報">
+          <span class="image-badge-name" id="imageNameText">サンプルイラスト</span>
+          <span id="imageDimText">1200 × 900</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" hidden />
+        <button type="button" class="btn" id="openFileBtn" title="PNG / JPEG / WebP を読み込む">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          画像を開く
+        </button>
+        <button type="button" class="btn btn-primary" id="exportBtn" title="元解像度のままPNG形式で書き出す">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          PNG書き出し
+        </button>
+      </div>
+    </header>
+
+    <!-- メイン領域 -->
+    <main class="workspace">
+      <!-- 左〜中央：リアルタイムプレビュー -->
+      <section class="preview-stage" id="dropZone" aria-label="プレビューエリア">
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="canvas-frame" id="canvasFrame">
+            <canvas id="previewCanvas"></canvas>
+
+            <!-- 分割比較オーバーレイ -->
+            <div class="split-overlay" id="splitOverlay">
+              <div class="split-line" id="splitLine" style="left: 50%;"></div>
+              <div class="split-handle" id="splitHandle" style="left: 50%;">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="8 17 3 12 8 7"></polyline>
+                  <polyline points="16 7 21 12 16 17"></polyline>
+                </svg>
+              </div>
+              <span class="split-tag before">Before（元画像）</span>
+              <span class="split-tag after">After（加工後）</span>
+            </div>
+
+            <!-- 長押し比較表示バッジ -->
+            <div class="hold-badge" id="holdBadge">Before（元画像を表示中）</div>
+          </div>
+        </div>
+
+        <!-- ドラッグ＆ドロップ案内 -->
+        <div class="drop-overlay" id="dropOverlay">
+          <svg viewBox="0 0 24 24" width="42" height="42" fill="none" stroke="#6c8cff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <div class="drop-overlay-title">ここにイラストをドロップ</div>
+          <div class="drop-overlay-sub">PNG / JPEG / WebP に対応・ローカル処理でサーバー送信なし</div>
+        </div>
+
+        <!-- プレビュー下部ツールバー -->
+        <div class="preview-toolbar" style="padding: 6px 18px 8px;">
+          <div class="toolbar-group">
+            <button type="button" class="btn" id="holdBeforeBtn" title="押している間だけ元画像を表示（Spaceキーでも可）">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              長押しで元画像
+            </button>
+            <button type="button" class="btn" id="splitToggleBtn" title="左右ドラッグでBefore / Afterを比較">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                <line x1="12" y1="3" x2="12" y2="21"></line>
+              </svg>
+              分割比較
+            </button>
+          </div>
+
+          <div class="toolbar-group">
+            <span class="hint-text">画像をドラッグ＆ドロップで読み込み / スライダー名をダブルクリックで個別リセット</span>
+            <button type="button" class="btn btn-ghost" id="resetAllBtn" title="すべてのプリセットとスライダーを初期状態に戻す">
+              すべてリセット
+            </button>
+          </div>
+        </div>
+
+        <!-- 左画面下部：2系統プリセットドック（ワンクリック選択） -->
+        <div class="preset-dock" aria-label="プリセット選択ドック">
+          <!-- 行1: 雰囲気エフェクト・プリセット -->
+          <div class="preset-dock-row">
+            <div class="preset-dock-meta">
+              <span class="preset-dock-label">
+                <span class="section-title-dot"></span>
+                雰囲気エフェクト
+              </span>
+              <button type="button" class="preset-dock-clear" id="resetAtmosBtn">解除</button>
+            </div>
+            <div class="preset-strip" id="atmosPresetList"></div>
+          </div>
+
+          <!-- 行2: 色味・トーン調整プリセット -->
+          <div class="preset-dock-row">
+            <div class="preset-dock-meta">
+              <span class="preset-dock-label">
+                <span class="section-title-dot" style="background: #e5a94c;"></span>
+                色味・トーン
+              </span>
+              <button type="button" class="preset-dock-clear" id="resetColorPresetBtn">解除</button>
+            </div>
+            <div class="preset-strip" id="colorPresetList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右側コントロールパネル（カスタム調整・スライダー・プリセット保存） -->
+      <aside class="control-panel" aria-label="調整パネル">
+        <div class="panel-scroll">
+
+          <!-- 1. フィルター強度（最上段メイン） -->
+          <section class="section">
+            <div class="intensity-card">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-intensity" data-reset-key="intensity" style="color: var(--text-primary); font-weight: 700;">
+                    フィルター強度
+                    <span class="slider-sub-hint">元画像とのブレンド率</span>
+                  </label>
+                  <span class="slider-value" id="val-intensity" data-reset-key="intensity">100%</span>
+                </div>
+                <input type="range" id="slider-intensity" min="0" max="100" step="1" value="100" />
+              </div>
+            </div>
+          </section>
+
+          <!-- 2. 独立した配色パターン・カラーカスタム -->
+          <section class="section">
+            <div class="palette-panel" id="colorPalettePanel" aria-label="配色パターン・カラーカスタム" style="margin-top: 0;">
+              <div class="section-header">
+                <h2 class="section-title" style="font-size: 12px;">
+                  <span class="section-title-dot" style="background: #24e8ff;"></span>
+                  配色パターン・カラーカスタム
+                  <span class="palette-status-badge" id="paletteStatusBadge">OFF</span>
+                </h2>
+                <div class="slider-right-controls">
+                  <button type="button" class="btn-mini" id="swapPaletteColorsBtn" title="アクセント色1と色2を入れ替える">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="17 1 21 5 17 9"></polyline>
+                      <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                      <polyline points="7 23 3 19 7 15"></polyline>
+                      <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                    </svg>
+                    2色入替
+                  </button>
+                  <button type="button" class="btn-mini" id="resetPaletteBtn" title="配色パターンをOFFにする">解除</button>
+                </div>
+              </div>
+              <p class="section-desc" style="margin-top: -4px;">どのプリセットとも組み合わせ可（再クリックでOFF）</p>
+
+              <!-- 6種のカラーパターン -->
+              <div class="cyber-palette-grid" id="colorPaletteList"></div>
+
+              <!-- 自由な3色ピッカー＆微調整スライダー（操作すると自動でON） -->
+              <div class="palette-controls-body">
+                <div class="cyber-pickers-row">
+                  <label class="color-chip-field">
+                    <span class="color-chip-label">暗部ベース</span>
+                    <div class="color-chip-control">
+                      <input type="color" id="paletteShadowPicker" value="#081c36" />
+                      <span class="color-chip-hex" id="paletteShadowHex">#081C36</span>
+                    </div>
+                  </label>
+                  <label class="color-chip-field">
+                    <span class="color-chip-label">アクセント色 1</span>
+                    <div class="color-chip-control">
+                      <input type="color" id="paletteColorAPicker" value="#1cebff" />
+                      <span class="color-chip-hex" id="paletteColorAHex">#1CEBFF</span>
+                    </div>
+                  </label>
+                  <label class="color-chip-field">
+                    <span class="color-chip-label">アクセント色 2</span>
+                    <div class="color-chip-control">
+                      <input type="color" id="paletteColorBPicker" value="#ff33a8" />
+                      <span class="color-chip-hex" id="paletteColorBHex">#FF33A8</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div class="slider-list" style="gap: 9px;">
+                  <div class="slider-row">
+                    <div class="slider-label-row">
+                      <label class="slider-label" for="slider-paletteStrength" data-palette-reset="strength">配色強度</label>
+                      <span class="slider-value" id="val-paletteStrength" data-palette-reset="strength">75%</span>
+                    </div>
+                    <input type="range" id="slider-paletteStrength" min="0" max="100" step="1" value="75" />
+                  </div>
+
+                  <div class="slider-row">
+                    <div class="slider-label-row">
+                      <label class="slider-label" for="slider-paletteBalance" data-palette-reset="balance">
+                        2色バランス <span class="slider-sub-hint">色1 ⇔ 色2</span>
+                      </label>
+                      <span class="slider-value" id="val-paletteBalance" data-palette-reset="balance">0</span>
+                    </div>
+                    <input type="range" id="slider-paletteBalance" min="-100" max="100" step="1" value="0" />
+                  </div>
+
+                  <div class="slider-row">
+                    <div class="slider-label-row">
+                      <label class="slider-label" for="slider-paletteHue" data-palette-reset="hue">
+                        色相シフト <span class="slider-sub-hint">配色を回転</span>
+                      </label>
+                      <span class="slider-value" id="val-paletteHue" data-palette-reset="hue">0°</span>
+                    </div>
+                    <input type="range" id="slider-paletteHue" class="track-hue" min="-180" max="180" step="1" value="0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="divider"></div>
+
+          <!-- 4. 基本の色味（Color） -->
+          <section class="section">
+            <div class="section-header">
+              <h2 class="section-title">
+                <span class="section-title-dot" style="background: #58c496;"></span>
+                基本の色味（Color）
+              </h2>
+              <button type="button" class="btn btn-ghost" id="resetColorSlidersBtn">リセット</button>
+            </div>
+            <div class="slider-list">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-exposure" data-reset-key="exposure">露出（明るさ）</label>
+                  <span class="slider-value" id="val-exposure" data-reset-key="exposure">0</span>
+                </div>
+                <input type="range" id="slider-exposure" min="-100" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-contrast" data-reset-key="contrast">コントラスト</label>
+                  <span class="slider-value" id="val-contrast" data-reset-key="contrast">0</span>
+                </div>
+                <input type="range" id="slider-contrast" min="-100" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-saturation" data-reset-key="saturation">彩度</label>
+                  <span class="slider-value" id="val-saturation" data-reset-key="saturation">0</span>
+                </div>
+                <input type="range" id="slider-saturation" min="-100" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-temperature" data-reset-key="temperature">
+                    色温度 <span class="slider-sub-hint">青 ⇔ 黄</span>
+                  </label>
+                  <span class="slider-value" id="val-temperature" data-reset-key="temperature">0</span>
+                </div>
+                <input type="range" id="slider-temperature" class="track-temp" min="-100" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-tint" data-reset-key="tint">
+                    色かぶり <span class="slider-sub-hint">緑 ⇔ マゼンタ</span>
+                  </label>
+                  <span class="slider-value" id="val-tint" data-reset-key="tint">0</span>
+                </div>
+                <input type="range" id="slider-tint" class="track-tint" min="-100" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-fade" data-reset-key="fade">
+                    フェード <span class="slider-sub-hint">黒の浮き具合</span>
+                  </label>
+                  <span class="slider-value" id="val-fade" data-reset-key="fade">0</span>
+                </div>
+                <input type="range" id="slider-fade" min="0" max="100" step="1" value="0" />
+              </div>
+            </div>
+          </section>
+
+          <div class="divider"></div>
+
+          <!-- 5. エフェクト（Effect） -->
+          <section class="section">
+            <div class="section-header">
+              <h2 class="section-title">
+                <span class="section-title-dot" style="background: #c87cff;"></span>
+                エフェクト（Effect）
+              </h2>
+              <button type="button" class="btn btn-ghost" id="resetEffectSlidersBtn">リセット</button>
+            </div>
+            <div class="slider-list">
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-bloom" data-reset-key="bloom">ブルーム（光のにじみ）</label>
+                  <span class="slider-value" id="val-bloom" data-reset-key="bloom">0</span>
+                </div>
+                <input type="range" id="slider-bloom" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-fog" data-reset-key="fog">フォグ／ヘイズ（霧の濃さ）</label>
+                  <span class="slider-value" id="val-fog" data-reset-key="fog">0</span>
+                </div>
+                <input type="range" id="slider-fog" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-chroma" data-reset-key="chroma">色収差（RGBシフト）</label>
+                  <span class="slider-value" id="val-chroma" data-reset-key="chroma">0</span>
+                </div>
+                <input type="range" id="slider-chroma" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-grain" data-reset-key="grain">フィルム粒子（グレイン）</label>
+                  <span class="slider-value" id="val-grain" data-reset-key="grain">0</span>
+                </div>
+                <input type="range" id="slider-grain" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-vignette" data-reset-key="vignette">ビネット（周辺減光）</label>
+                  <span class="slider-value" id="val-vignette" data-reset-key="vignette">0</span>
+                </div>
+                <input type="range" id="slider-vignette" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-scanline" data-reset-key="scanline">走査線（スキャンライン）</label>
+                  <span class="slider-value" id="val-scanline" data-reset-key="scanline">0</span>
+                </div>
+                <input type="range" id="slider-scanline" min="0" max="100" step="1" value="0" />
+              </div>
+
+              <div class="slider-row">
+                <div class="slider-label-row">
+                  <label class="slider-label" for="slider-glitch" data-reset-key="glitch">グリッチノイズ</label>
+                  <div class="slider-right-controls">
+                    <button type="button" class="btn-mini" id="rerollGlitchBtn" title="グリッチの帯・ブロック配置パターンをランダムに変更">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                      </svg>
+                      パターン変更
+                    </button>
+                    <span class="slider-value" id="val-glitch" data-reset-key="glitch">0</span>
+                  </div>
+                </div>
+                <input type="range" id="slider-glitch" min="0" max="100" step="1" value="0" />
+              </div>
+            </div>
+          </section>
+
+          <div class="divider"></div>
+
+          <!-- 6. カスタムプリセット保存 -->
+          <section class="section">
+            <div class="section-header">
+              <h2 class="section-title">
+                <span class="section-title-dot" style="background: #4cc38a;"></span>
+                カスタムプリセット保存
+              </h2>
+            </div>
+            <p class="section-desc">現在のプリセットとスライダー設定をブラウザに保存</p>
+            <form class="custom-save-form" id="customPresetForm">
+              <input
+                type="text"
+                class="text-input"
+                id="customPresetName"
+                placeholder="プリセット名を入力（例：深夜の青い部屋）"
+                maxlength="36"
+              />
+              <button type="submit" class="btn btn-primary">保存</button>
+            </form>
+            <div class="custom-preset-list" id="customPresetList"></div>
+          </section>
+
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- トースト通知 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+         1. プリセット定義・パラメータ初期値
+         ========================================================= */
+      const DEFAULT_PARAMS = {
+        intensity: 100,
+        exposure: 0,
+        contrast: 0,
+        saturation: 0,
+        temperature: 0,
+        tint: 0,
+        fade: 0,
+        bloom: 0,
+        fog: 0,
+        chroma: 0,
+        grain: 0,
+        vignette: 0,
+        scanline: 0,
+        glitch: 0
+      };
+
+      const COLOR_KEYS = ["exposure", "contrast", "saturation", "temperature", "tint", "fade"];
+      const EFFECT_KEYS = ["bloom", "fog", "chroma", "grain", "vignette", "scanline", "glitch"];
+      const ALL_SLIDER_KEYS = ["intensity", ...COLOR_KEYS, ...EFFECT_KEYS];
+
+      /**
+       * A. 雰囲気エフェクト・プリセット（総合イメージセット）
+       * shaderId はGLSL側の u_atmosPreset に対応
+       */
+      const ATMOS_PRESETS = [
+        {
+          id: "none",
+          shaderId: 0,
+          name: "なし（Original）",
+          swatch: "linear-gradient(135deg, #2b2f38 0%, #444a58 100%)",
+          effects: { bloom: 0, fog: 0, chroma: 0, grain: 0, vignette: 0, scanline: 0, glitch: 0 }
+        },
+        {
+          id: "silver-dreamcore",
+          shaderId: 1,
+          name: "シルバー・ドリームコア",
+          swatch: "radial-gradient(circle at 75% 22%, rgba(235, 92, 118, 0.55) 0%, transparent 45%), linear-gradient(180deg, #1b2638 0%, #2b4666 52%, #c4cdd8 100%)",
+          effects: { bloom: 68, fog: 64, chroma: 8, grain: 26, vignette: 24, scanline: 0, glitch: 0 }
+        },
+        {
+          id: "retro-future",
+          shaderId: 2,
+          name: "レトロフューチャー",
+          swatch: "radial-gradient(circle at 85% 20%, rgba(255, 134, 72, 0.85) 0%, transparent 55%), linear-gradient(135deg, #1f1730 0%, #4e2a5c 50%, #d47958 100%)",
+          effects: { bloom: 32, fog: 12, chroma: 28, grain: 36, vignette: 62, scanline: 10, glitch: 0 }
+        },
+        {
+          id: "cyberpunk",
+          shaderId: 3,
+          name: "サイバーパンク",
+          swatch: "linear-gradient(135deg, #0a1f36 0%, #0d6e8a 45%, #ff3aa8 100%)",
+          effects: { bloom: 74, fog: 18, chroma: 34, grain: 14, vignette: 36, scanline: 38, glitch: 18 }
+        },
+        {
+          id: "analog-vhs",
+          shaderId: 4,
+          name: "アナログVHS / リミナル",
+          swatch: "repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 1px, transparent 1px, transparent 3px), linear-gradient(135deg, #273236 0%, #5e6766 55%, #8c7a6e 100%)",
+          effects: { bloom: 20, fog: 24, chroma: 64, grain: 48, vignette: 42, scanline: 54, glitch: 22 }
+        },
+        {
+          id: "glitch-art",
+          shaderId: 5,
+          name: "グリッチアート",
+          swatch: "repeating-linear-gradient(0deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 3px), linear-gradient(90deg, #ff2442 0%, #ff2442 28%, #202833 48%, #00e5ff 74%, #00e5ff 100%)",
+          effects: { bloom: 14, fog: 0, chroma: 22, grain: 20, vignette: 16, scanline: 46, glitch: 68 }
+        }
+      ];
+
+      /**
+       * B. 色味・トーン調整プリセット（Instagram風カラー）
+       * shaderId はGLSL側の u_colorPreset に対応
+       */
+      const COLOR_PRESETS = [
+        {
+          id: "none",
+          shaderId: 0,
+          name: "なし（標準）",
+          swatch: "linear-gradient(135deg, #2b2f38 0%, #444a58 100%)",
+          color: { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, fade: 0 }
+        },
+        {
+          id: "teal-orange",
+          shaderId: 1,
+          name: "シネマ・ティール＆オレンジ",
+          swatch: "linear-gradient(135deg, #0d3e49 0%, #1d6b75 45%, #e88e42 100%)",
+          color: { exposure: 2, contrast: 18, saturation: 10, temperature: 8, tint: -4, fade: 6 }
+        },
+        {
+          id: "faded-film",
+          shaderId: 2,
+          name: "フェード・フィルム",
+          swatch: "linear-gradient(135deg, #3c3f45 0%, #7d7973 55%, #cfc5b8 100%)",
+          color: { exposure: 4, contrast: -10, saturation: -24, temperature: 6, tint: 2, fade: 44 }
+        },
+        {
+          id: "cool-blue",
+          shaderId: 3,
+          name: "クール・ブルー",
+          swatch: "linear-gradient(135deg, #1b2738 0%, #425a75 55%, #8ea4bc 100%)",
+          color: { exposure: -4, contrast: 8, saturation: -28, temperature: -28, tint: -4, fade: 12 }
+        },
+        {
+          id: "nostalgic-amber",
+          shaderId: 4,
+          name: "ノスタルジック・アンバー",
+          swatch: "linear-gradient(135deg, #3b2619 0%, #a66c3c 55%, #f5e2ba 100%)",
+          color: { exposure: 6, contrast: 6, saturation: -8, temperature: 38, tint: 6, fade: 18 }
+        },
+        {
+          id: "high-contrast-mono",
+          shaderId: 5,
+          name: "ハイコントラスト・モノクロ",
+          swatch: "linear-gradient(135deg, #0b0c0e 0%, #585c64 52%, #f1f3f6 100%)",
+          color: { exposure: 2, contrast: 32, saturation: -100, temperature: 0, tint: 0, fade: 4 }
+        },
+        {
+          id: "pastel-dreamy",
+          shaderId: 6,
+          name: "パステル・ドリーミー",
+          swatch: "linear-gradient(135deg, #755b8a 0%, #d4a6cb 52%, #a8e4ee 100%)",
+          color: { exposure: 10, contrast: -18, saturation: -6, temperature: -6, tint: 16, fade: 26 }
+        }
+      ];
+
+      /**
+       * 独立・配色パターン定義（どの雰囲気エフェクトとも自由に組み合わせ可能）
+       */
+      const COLOR_PALETTES = [
+        {
+          id: "cyan-pink",
+          name: "シアン × ピンク",
+          shadow: "#081c36",
+          colorA: "#1cebff",
+          colorB: "#ff33a8"
+        },
+        {
+          id: "yellow-cyan",
+          name: "イエロー × シアン",
+          shadow: "#10172b",
+          colorA: "#ffe600",
+          colorB: "#00e5ff"
+        },
+        {
+          id: "green-magenta",
+          name: "グリーン × ピンク",
+          shadow: "#07211c",
+          colorA: "#39ff74",
+          colorB: "#ff2e97"
+        },
+        {
+          id: "yellow-green",
+          name: "イエロー × グリーン",
+          shadow: "#0d1c19",
+          colorA: "#e8ff26",
+          colorB: "#00f2a6"
+        },
+        {
+          id: "purple-yellow",
+          name: "パープル × イエロー",
+          shadow: "#1c0e33",
+          colorA: "#b84dff",
+          colorB: "#ffd426"
+        },
+        {
+          id: "red-cyan",
+          name: "レッド × シアン",
+          shadow: "#091826",
+          colorA: "#ff2a54",
+          colorB: "#18e8ff"
+        }
+      ];
+
+      const DEFAULT_PALETTE_CONFIG = {
+        enabled: false,
+        paletteId: "none",
+        shadow: "#081c36",
+        colorA: "#1cebff",
+        colorB: "#ff33a8",
+        strength: 75,
+        balance: 0,
+        hue: 0
+      };
+
+      /* =========================================================
+         2. アプリケーション状態管理
+         ========================================================= */
+      const STORAGE_KEY = "illust_shader_studio_custom_presets_v1";
+
+      const state = {
+        atmosPresetId: "none",
+        colorPresetId: "none",
+        params: { ...DEFAULT_PARAMS },
+        palette: { ...DEFAULT_PALETTE_CONFIG },
+        glitchSeed: 1,
+        splitEnabled: false,
+        splitPos: 0.5,
+        holdBefore: false,
+        imageName: "サンプルイラスト",
+        imageWidth: 1200,
+        imageHeight: 900,
+        customPresets: []
+      };
+
+      /**
+       * HEXカラー(#rrggbb)を0〜1のRGB配列に変換し、色相回転（度）を適用するユーティリティ
+       */
+      function hexToRgb01(hex) {
+        const clean = String(hex || "#000000").replace("#", "");
+        const full = clean.length === 3
+          ? clean.split("").map((ch) => ch + ch).join("")
+          : clean.padEnd(6, "0");
+        const num = parseInt(full.slice(0, 6), 16);
+        return [
+          ((num >> 16) & 255) / 255,
+          ((num >> 8) & 255) / 255,
+          (num & 255) / 255
+        ];
+      }
+
+      function rotateRgbHue(rgb, degrees) {
+        if (!degrees) return rgb;
+        const rad = (degrees * Math.PI) / 180;
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        const k = 0.5773502691896258; // 1 / sqrt(3)
+        const [r, g, b] = rgb;
+        const dot = (r + g + b) * k;
+        const cx = k * (b - g);
+        const cy = k * (r - b);
+        const cz = k * (g - r);
+        const clamp01 = (v) => Math.max(0, Math.min(1, v));
+        return [
+          clamp01(r * c + cx * s + k * dot * (1 - c)),
+          clamp01(g * c + cy * s + k * dot * (1 - c)),
+          clamp01(b * c + cz * s + k * dot * (1 - c))
+        ];
+      }
+
+      function getEffectivePaletteUniforms() {
+        const cfg = state.palette;
+        return {
+          enabled: cfg.enabled ? 1 : 0,
+          shadow: rotateRgbHue(hexToRgb01(cfg.shadow), cfg.hue),
+          colorA: rotateRgbHue(hexToRgb01(cfg.colorA), cfg.hue),
+          colorB: rotateRgbHue(hexToRgb01(cfg.colorB), cfg.hue),
+          strength: cfg.strength / 100.0,
+          balance: cfg.balance / 100.0
+        };
+      }
+
+      /* =========================================================
+         3. GLSL シェーダーソース定義
+         ========================================================= */
+      const VERTEX_SHADER_SRC = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+          v_uv = a_pos * 0.5 + 0.5;
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+
+      /**
+       * Pass 1: ブルーム明部抽出 ＋ サイバーパンク用エッジグロー抽出
+       */
+      const BRIGHT_EXTRACT_FRAG_SRC = `
+        precision highp float;
+        varying vec2 v_uv;
+        uniform sampler2D u_tex;
+        uniform vec2 u_texelSize;
+        uniform int u_atmosPreset;
+        uniform float u_bloom;
+        uniform int u_paletteEnabled;
+        uniform vec3 u_paletteColorA;
+        uniform vec3 u_paletteColorB;
+        uniform float u_paletteBalance;
+
+        float luminance(vec3 c) {
+          return dot(c, vec3(0.2126, 0.7152, 0.0722));
+        }
+
+        void main() {
+          vec4 src = texture2D(u_tex, v_uv);
+          vec3 col = src.rgb * src.a;
+          float luma = luminance(col);
+
+          // プリセットごとにブルーム閾値を調整（ドリームコアは広めに柔らかく光らせる）
+          float threshold = (u_atmosPreset == 1) ? 0.34 : (u_atmosPreset == 3 ? 0.38 : 0.48);
+          float softKnee = 0.32;
+          float contrib = smoothstep(threshold - softKnee, threshold + softKnee, luma);
+          vec3 bright = col * contrib;
+
+          // ドリームコア：ハイライトのブルームをほのかにクールシルバー＆青白寄りへ
+          if (u_atmosPreset == 1) {
+            bright = mix(bright, vec3(luma) * vec3(0.82, 0.90, 1.02) * contrib, 0.42);
+          }
+
+          // 独立配色パターンがONのとき、ブルーム明部にもほのかに配色を馴染ませる
+          if (u_paletteEnabled == 1 && u_atmosPreset != 3) {
+            float palMix = clamp(smoothstep(0.25, 0.78, luma * 0.65 + (v_uv.x * 0.5 + v_uv.y * 0.5) * 0.35) + u_paletteBalance * 0.45, 0.0, 1.0);
+            vec3 palTint = mix(u_paletteColorA, u_paletteColorB, palMix);
+            bright = mix(bright, vec3(luma) * palTint * contrib, 0.35);
+          }
+
+          // サイバーパンク：Sobelエッジ検出で線画・輪郭をネオン発光させる
+          if (u_atmosPreset == 3) {
+            vec2 stepUv = u_texelSize * 1.4;
+            float tl = luminance(texture2D(u_tex, v_uv + vec2(-stepUv.x,  stepUv.y)).rgb);
+            float t  = luminance(texture2D(u_tex, v_uv + vec2( 0.0,       stepUv.y)).rgb);
+            float tr = luminance(texture2D(u_tex, v_uv + vec2( stepUv.x,  stepUv.y)).rgb);
+            float l  = luminance(texture2D(u_tex, v_uv + vec2(-stepUv.x,  0.0     )).rgb);
+            float r  = luminance(texture2D(u_tex, v_uv + vec2( stepUv.x,  0.0     )).rgb);
+            float bl = luminance(texture2D(u_tex, v_uv + vec2(-stepUv.x, -stepUv.y)).rgb);
+            float b  = luminance(texture2D(u_tex, v_uv + vec2( 0.0,      -stepUv.y)).rgb);
+            float br = luminance(texture2D(u_tex, v_uv + vec2( stepUv.x, -stepUv.y)).rgb);
+
+            float gx = -tl - 2.0 * l - bl + tr + 2.0 * r + br;
+            float gy = -tl - 2.0 * t - tr + bl + 2.0 * b + br;
+            float edge = clamp(length(vec2(gx, gy)) * 1.35, 0.0, 1.0);
+            edge = smoothstep(0.16, 0.78, edge);
+
+            // 配色パターンがONなら選択中の2色、OFFなら元画像の色味を活かしたクリア発光
+            if (u_paletteEnabled == 1) {
+              float edgeMix = clamp(smoothstep(0.24, 0.76, luma * 0.7 + (v_uv.x * 0.5 + v_uv.y * 0.5) * 0.3) + u_paletteBalance * 0.45, 0.0, 1.0);
+              vec3 neonTint = mix(u_paletteColorA, u_paletteColorB, edgeMix);
+              bright = mix(bright, vec3(luma) * neonTint * contrib, 0.45);
+              bright += neonTint * edge * (0.65 + 0.55 * u_bloom);
+            } else {
+              vec3 srcGlow = mix(vec3(0.75, 0.90, 1.0), col * 1.45, 0.65);
+              bright += srcGlow * edge * (0.60 + 0.50 * u_bloom);
+            }
+          }
+
+          gl_FragColor = vec4(bright, 1.0);
+        }
+      `;
+
+      /**
+       * Pass 2 / 3: 分離ガウシアンブラー（9-tap 広半径）
+       */
+      const BLUR_FRAG_SRC = `
+        precision highp float;
+        varying vec2 v_uv;
+        uniform sampler2D u_tex;
+        uniform vec2 u_direction; // (texelX * spread, 0) または (0, texelY * spread)
+
+        void main() {
+          vec4 sum = texture2D(u_tex, v_uv) * 0.2270270270;
+          sum += texture2D(u_tex, v_uv + u_direction * 1.3846153846) * 0.3162162162;
+          sum += texture2D(u_tex, v_uv - u_direction * 1.3846153846) * 0.3162162162;
+          sum += texture2D(u_tex, v_uv + u_direction * 3.2307692308) * 0.0702702703;
+          sum += texture2D(u_tex, v_uv - u_direction * 3.2307692308) * 0.0702702703;
+          gl_FragColor = sum;
+        }
+      `;
+
+      /**
+       * Pass 4: 最終合成シェーダー（色味調整・トーンプリセット・雰囲気エフェクト・比較分割）
+       */
+      const COMPOSITE_FRAG_SRC = `
+        precision highp float;
+        varying vec2 v_uv;
+
+        uniform sampler2D u_tex;
+        uniform sampler2D u_bloomTexA; // 中半径ブルーム
+        uniform sampler2D u_bloomTexB; // 広半径ソフトブルーム
+
+        uniform float u_aspect;        // width / height
+        uniform int u_atmosPreset;     // 0:なし 1:ドリームコア 2:レトロ 3:サイバー 4:VHS 5:グリッチアート
+        uniform int u_colorPreset;     // 0:なし 1:ティール&オレンジ 2:フェード 3:クールブルー 4:アンバー 5:モノクロ 6:パステル
+
+        uniform float u_intensity;     // 0.0 - 1.0
+        uniform float u_exposure;      // -1.0 - 1.0
+        uniform float u_contrast;      // -1.0 - 1.0
+        uniform float u_saturation;    // -1.0 - 1.0
+        uniform float u_temperature;   // -1.0 - 1.0
+        uniform float u_tint;          // -1.0 - 1.0
+        uniform float u_fade;          // 0.0 - 1.0
+
+        uniform float u_bloom;         // 0.0 - 1.0
+        uniform float u_fog;           // 0.0 - 1.0
+        uniform float u_chroma;        // 0.0 - 1.0
+        uniform float u_grain;         // 0.0 - 1.0
+        uniform float u_vignette;      // 0.0 - 1.0
+        uniform float u_scanline;      // 0.0 - 1.0
+        uniform float u_glitch;          // 0.0 - 1.0
+        uniform float u_glitchSeed;      // グリッチ配置シード値
+
+        uniform int u_paletteEnabled;    // 独立配色パターン有効フラグ (0 / 1)
+        uniform vec3 u_paletteShadow;    // 暗部ベース色
+        uniform vec3 u_paletteColorA;    // アクセント色1
+        uniform vec3 u_paletteColorB;    // アクセント色2
+        uniform float u_paletteStrength; // 配色強度 (0.0 - 1.0)
+        uniform float u_paletteBalance;  // 2色バランス (-1.0 - 1.0)
+
+        uniform int u_compareMode;     // 0:通常 1:元画像のみ 2:分割比較
+        uniform float u_splitPos;      // 0.0 - 1.0
+
+        float luma(vec3 c) {
+          return dot(c, vec3(0.2126, 0.7152, 0.0722));
+        }
+
+        // 高品質ハッシュ（グレイン・フォグ用）
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        // 2Dバリューノイズ
+        float noise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = hash12(i + vec2(0.0, 0.0));
+          float b = hash12(i + vec2(1.0, 0.0));
+          float c = hash12(i + vec2(0.0, 1.0));
+          float d = hash12(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+
+        // 4オクターブ fBM（霧・ヘイズ・ライトリークの有機的な質感）
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += amp * noise2D(p);
+            p = rot * p * 2.03 + vec2(17.1, 31.7);
+            amp *= 0.5;
+          }
+          return v;
+        }
+
+        vec3 screenBlend(vec3 base, vec3 blend) {
+          return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(blend, 0.0, 1.0));
+        }
+
+        vec3 softLight(vec3 base, vec3 blend) {
+          return mix(
+            2.0 * base * blend + base * base * (1.0 - 2.0 * blend),
+            sqrt(max(base, vec3(0.0))) * (2.0 * blend - 1.0) + 2.0 * base * (1.0 - blend),
+            step(0.5, blend)
+          );
+        }
+
+        // 色味・トーン調整プリセット固有のカラーグレーディング
+        vec3 applyColorPreset(vec3 col, int preset) {
+          float y = luma(col);
+
+          if (preset == 1) {
+            // 1. シネマ・ティール＆オレンジ
+            float sh = 1.0 - smoothstep(0.02, 0.55, y);
+            float hi = smoothstep(0.38, 0.98, y);
+            vec3 teal = vec3(0.06, 0.34, 0.39);
+            vec3 amber = vec3(1.00, 0.68, 0.34);
+            col = mix(col, mix(col, teal, 0.42), sh * 0.72);
+            col = mix(col, screenBlend(col, amber * 0.32), hi * 0.65);
+            // 軽いS字シネマカーブ
+            vec3 scurve = col * col * (3.0 - 2.0 * col);
+            col = mix(col, scurve, 0.22);
+          } else if (preset == 2) {
+            // 2. フェード・フィルム
+            col = mix(vec3(luma(col)), col, 0.86);
+            vec3 warmMatte = vec3(0.11, 0.105, 0.10);
+            col = col * 0.88 + warmMatte * 0.65;
+            // ハイライトを少し落ち着かせる
+            col = min(col, vec3(0.95));
+          } else if (preset == 3) {
+            // 3. クール・ブルー
+            float midSh = 1.0 - smoothstep(0.15, 0.82, y);
+            vec3 slateBlue = vec3(0.22, 0.34, 0.48);
+            col = mix(vec3(y), col, 0.82);
+            col = mix(col, softLight(col, slateBlue), midSh * 0.52);
+            col *= vec3(0.95, 0.98, 1.05);
+          } else if (preset == 4) {
+            // 4. ノスタルジック・アンバー
+            float hi = smoothstep(0.40, 1.0, y);
+            float sh = 1.0 - smoothstep(0.0, 0.50, y);
+            vec3 cream = vec3(1.0, 0.94, 0.79);
+            vec3 sepiaSh = vec3(0.22, 0.14, 0.09);
+            col = mix(col, col * cream, hi * 0.55);
+            col = mix(col, mix(col, sepiaSh, 0.35), sh * 0.48);
+            col *= vec3(1.05, 1.00, 0.90);
+          } else if (preset == 5) {
+            // 5. ハイコントラスト・モノクロ
+            float mono = dot(col, vec3(0.28, 0.58, 0.14));
+            float s1 = smoothstep(0.04, 0.96, mono);
+            float s2 = s1 * s1 * (3.0 - 2.0 * s1);
+            col = vec3(mix(mono, s2, 0.62));
+          } else if (preset == 6) {
+            // 6. パステル・ドリーミー
+            float sh = 1.0 - smoothstep(0.0, 0.58, y);
+            float hi = smoothstep(0.45, 1.0, y);
+            vec3 lavenderPink = vec3(0.86, 0.68, 0.88);
+            vec3 softCyan = vec3(0.76, 0.96, 0.99);
+            // コントラストを柔らかく
+            col = mix(vec3(0.5), col, 0.88);
+            col = mix(col, screenBlend(col, lavenderPink * 0.28), sh * 0.68);
+            col = mix(col, mix(col, softCyan, 0.25), hi * 0.58);
+          }
+          return clamp(col, 0.0, 1.0);
+        }
+
+        // 独立・配色パターン（暗部ベース＋アクセント2色）のカラーグレーディング
+        vec3 applyColorPalette(vec3 col, vec2 uv) {
+          float y = luma(col);
+          float s = clamp(u_paletteStrength, 0.0, 1.0);
+          if (s <= 0.001) return col;
+
+          float sh = 1.0 - smoothstep(0.0, 0.56, y);
+          float hi = smoothstep(0.30, 0.96, y);
+
+          // 暗部をカスタム暗部ベースへ沈める
+          col = mix(col, mix(col, u_paletteShadow, 0.68), sh * (0.28 + 0.60 * s));
+
+          // 元画像の暖寒差＋緩やかな空間グラデーション＋2色バランスで色1⇔色2を立体的に配分
+          float warmDiff = (col.r - col.b) * 0.85 + (col.g - col.b) * 0.22;
+          float spatialBias = (uv.x * 0.55 + uv.y * 0.45 - 0.5) * 0.55;
+          float mixFactor = smoothstep(-0.36, 0.36, warmDiff * 0.65 + spatialBias + u_paletteBalance * 0.58);
+          vec3 accentCol = mix(u_paletteColorA, u_paletteColorB, mixFactor);
+
+          // 中間〜ハイライトにアクセント彩色（立体感を残しつつ鮮やかに）
+          col = mix(col, screenBlend(col, accentCol * (0.26 + 0.40 * s)), hi * (0.32 + 0.58 * s));
+
+          // ミッドトーンにも配色の空気感を馴染ませる
+          float mid = sin(clamp(y, 0.0, 1.0) * 3.14159265);
+          col = mix(col, softLight(col, mix(vec3(0.5), accentCol, 0.68)), mid * 0.34 * s);
+
+          // 彩度引き締め
+          col = mix(vec3(luma(col)), col, 1.0 + 0.20 * s);
+          return clamp(col, 0.0, 1.0);
+        }
+
+        // 雰囲気プリセット固有の色調・光漏れ・エッジトーン
+        vec3 applyAtmosphereTone(vec3 col, vec2 uv, int preset) {
+          float y = luma(col);
+
+          if (preset == 1) {
+            // シルバー・ドリームコア
+            // 暗部：ディープブルー (#1B2638 ～ #2B4666)、ハイライト：クールシルバー (#C4CDD8)
+            vec3 deepBlue1 = vec3(0.106, 0.149, 0.220); // #1B2638
+            vec3 deepBlue2 = vec3(0.169, 0.275, 0.400); // #2B4666
+            vec3 silverHi  = vec3(0.769, 0.804, 0.847); // #C4CDD8
+
+            vec3 dreamMap = mix(deepBlue1, deepBlue2, smoothstep(0.0, 0.42, y));
+            dreamMap = mix(dreamMap, silverHi, smoothstep(0.38, 0.92, y));
+            dreamMap = mix(dreamMap, vec3(0.93, 0.95, 0.98), smoothstep(0.86, 1.0, y));
+
+            // 元のイラストの色彩も程よく残しつつ銀青ドリームトーンに統合
+            col = mix(col, dreamMap, 0.52);
+            // 暗部の持ち上げと深み
+            float shMask = 1.0 - smoothstep(0.0, 0.48, y);
+            col = mix(col, max(col, deepBlue1 * 0.92), shMask * 0.55);
+
+            // 淡いレッドのアクセント光（右上寄り＆ハイライト付近に繊細な赤い気配）
+            vec2 redCenter1 = vec2(0.78, 0.76);
+            vec2 redCenter2 = vec2(0.20, 0.62);
+            vec2 d1 = (uv - redCenter1) * vec2(u_aspect, 1.0);
+            vec2 d2 = (uv - redCenter2) * vec2(u_aspect, 1.0);
+            float redGlow = exp(-dot(d1, d1) * 4.2) * 0.52 + exp(-dot(d2, d2) * 6.5) * 0.24;
+            // ノイズで揺らぎを付けて自然にする
+            redGlow *= 0.72 + 0.28 * fbm(uv * 3.5 + vec2(2.1, 5.4));
+            vec3 softRed = vec3(0.92, 0.30, 0.40);
+            col = screenBlend(col, softRed * redGlow * (0.30 + 0.32 * smoothstep(0.35, 0.95, y)));
+
+          } else if (preset == 2) {
+            // レトロフューチャー（80s〜90s）：暖色系ライトリーク（光漏れ）
+            vec2 leakUv = uv * vec2(u_aspect, 1.0);
+            float nLeak = fbm(leakUv * 2.2 + vec2(4.2, 1.3));
+            // 右上・左端からのフィルム光漏れ
+            float leakA = smoothstep(0.42, 1.05, uv.x * 0.75 + uv.y * 0.55 + nLeak * 0.26);
+            float leakB = smoothstep(0.62, 1.08, (1.0 - uv.x) * 0.85 + (1.0 - uv.y) * 0.35 + nLeak * 0.22);
+            vec3 warmLeak = vec3(1.0, 0.46, 0.22) * leakA * 0.42 + vec3(0.95, 0.28, 0.48) * leakB * 0.24;
+            col = screenBlend(col, warmLeak);
+            // わずかにフィルム風の色相シフト
+            col = mix(col, col * vec3(1.03, 0.98, 0.95) + vec3(0.02, 0.0, 0.03), 0.35);
+
+          } else if (preset == 3) {
+            // サイバーパンク：シャープなコントラスト引き締めとネオン質感（配色は独立パレット側で自在に制御）
+            vec3 scurve = col * col * (3.0 - 2.0 * col);
+            col = mix(col, scurve, 0.24);
+            col = mix(vec3(luma(col)), col, 1.12);
+
+          } else if (preset == 4) {
+            // アナログVHS / リミナル：彩度低下・コントラスト軟化・テープの退色感
+            col = mix(vec3(y), col, 0.72);
+            col = mix(vec3(0.48), col, 0.86);
+            // 微弱な緑〜青みの蛍光灯リミナルシフト
+            col = col * vec3(0.96, 1.01, 0.99) + vec3(0.015, 0.022, 0.020);
+
+          } else if (preset == 5) {
+            // グリッチアート：シャープなコントラストとクール＆鮮やかなデジタル発色
+            vec3 scurve = col * col * (3.0 - 2.0 * col);
+            col = mix(col, scurve, 0.28);
+            col = mix(vec3(luma(col)), col, 1.12);
+            col *= vec3(0.99, 1.01, 1.03);
+          }
+
+          return clamp(col, 0.0, 1.0);
+        }
+
+        void main() {
+          vec4 origSample = texture2D(u_tex, v_uv);
+
+          // 長押しBefore表示、または分割比較の左側（Before）
+          if (u_compareMode == 1 || (u_compareMode == 2 && v_uv.x < u_splitPos)) {
+            gl_FragColor = origSample;
+            return;
+          }
+
+          // UV座標処理（VHS時は微細な画面揺らぎ・水平トラッキングジッター）
+          vec2 uv = v_uv;
+          if (u_atmosPreset == 4) {
+            float wave = sin(uv.y * 22.0) * 0.0012 + sin(uv.y * 110.0) * 0.00045;
+            float band = smoothstep(0.84, 0.96, noise2D(vec2(1.7, uv.y * 18.0)));
+            float jitter = (hash12(vec2(floor(uv.y * 240.0), 9.3)) - 0.5) * 0.0075 * band;
+            uv.x = clamp(uv.x + wave + jitter, 0.0, 1.0);
+          }
+
+          // グリッチノイズ：水平スライス＆ブロック断片ズレ + チャンネル別シアン／レッド分離
+          vec2 glitchChromaR = vec2(0.0);
+          vec2 glitchChromaB = vec2(0.0);
+          float glitchSliceMask = 0.0;
+          float glitchTintRnd = 0.0;
+
+          if (u_glitch > 0.001) {
+            float g = u_glitch;
+            float seed = u_glitchSeed;
+
+            // レイヤー1: 中幅の帯スライス（不均一な高さの大きな水平ズレ）
+            float coarseBand = floor(uv.y * 8.0);
+            float rowA = floor(uv.y * 22.0 + hash12(vec2(coarseBand, seed + 0.5)) * 1.3);
+            float rndA = hash12(vec2(rowA, seed + 1.37));
+            float maskA = step(1.0 - (0.12 + g * 0.34), rndA);
+            float dirA = (hash12(vec2(rowA, seed + 7.91)) - 0.5) * 2.0;
+            float shiftA = dirA * (0.014 + g * 0.068) * maskA;
+
+            // レイヤー2: カッターで切ったような細いシャープな水平スライス
+            float rowB = floor(uv.y * 86.0);
+            float rndB = hash12(vec2(rowB, seed + 19.4));
+            float maskB = step(1.0 - (0.06 + g * 0.24), rndB);
+            float dirB = (hash12(vec2(rowB, seed + 31.2)) - 0.5) * 2.0;
+            float shiftB = dirB * (0.020 + g * 0.105) * maskB;
+
+            // レイヤー3: 横幅が限定された矩形ブロック断片（キャラや輪郭から飛び出す断片）
+            float rowC = floor(uv.y * 36.0);
+            float xOffset = hash12(vec2(rowC, seed + 41.0)) * 3.0;
+            vec2 blockCell = vec2(floor(uv.x * 4.5 + xOffset), rowC);
+            float rndC = hash12(blockCell + vec2(seed * 3.1, 43.7));
+            float maskC = step(1.0 - (0.05 + g * 0.22), rndC);
+            float dirC = (hash12(blockCell + vec2(57.3, seed * 1.9)) - 0.5) * 2.0;
+            float shiftC = dirC * (0.025 + g * 0.095) * maskC;
+
+            uv.x = clamp(uv.x + shiftA + shiftB + shiftC, 0.0, 1.0);
+
+            // 強いシアン（G+B）⇔ レッド（R）水平分離
+            // ベースとして全体輪郭にシャープな左右分離をかけ、スライス帯ではさらに強調
+            glitchSliceMask = clamp(maskA + maskB + maskC, 0.0, 1.0);
+            float baseSplit = g * 0.011;
+            float sliceSplit = glitchSliceMask * g * 0.024;
+            float splitDir = (hash12(vec2(rowA, seed + 88.1)) > 0.35) ? 1.0 : -1.0;
+
+            glitchChromaR = vec2((baseSplit + sliceSplit) * splitDir, 0.0);
+            glitchChromaB = vec2(-(baseSplit + sliceSplit * 0.9) * splitDir, 0.0);
+            glitchTintRnd = hash12(vec2(rowB + rowC * 0.5, seed + 101.5));
+          }
+
+          // 1. 色収差（RGBシフト）＋ グリッチRGB分離サンプリング
+          vec2 fromCenter = uv - 0.5;
+          float radial = length(fromCenter);
+          float chromaAmount = u_chroma * 0.011;
+          vec2 shiftVec = fromCenter * chromaAmount * (0.55 + radial * 1.1) + vec2(chromaAmount * 0.55, 0.0);
+
+          vec2 rUv = clamp(uv + shiftVec + glitchChromaR, 0.0, 1.0);
+          vec2 gUv = clamp(uv + glitchChromaB * 0.42, 0.0, 1.0);
+          vec2 bUv = clamp(uv - shiftVec + glitchChromaB, 0.0, 1.0);
+
+          vec4 rTex = texture2D(u_tex, rUv);
+          vec4 gTex = texture2D(u_tex, gUv);
+          vec4 bTex = texture2D(u_tex, bUv);
+
+          vec3 col = vec3(rTex.r, gTex.g, bTex.b);
+          // 透過イラストでもグリッチ／色収差でズレた部分がクリップされず表示されるようアルファを合成
+          float shiftedAlpha = max(gTex.a, max(rTex.a, bTex.a) * 0.92);
+          float alpha = mix(origSample.a, shiftedAlpha, step(0.001, u_glitch + u_chroma));
+
+          // ごく一部の細いグリッチ帯に鮮やかなシアン／マゼンタのデジタル断片アクセントを乗せる
+          if (u_glitch > 0.001 && glitchSliceMask > 0.5) {
+            if (glitchTintRnd > 0.86) {
+              col = mix(col, vec3(col.r * 0.35, min(1.0, col.g * 1.15 + 0.18), min(1.0, col.b * 1.2 + 0.24)), u_glitch * 0.62);
+            } else if (glitchTintRnd < 0.12) {
+              col = mix(col, vec3(min(1.0, col.r * 1.22 + 0.20), col.g * 0.35, min(1.0, col.b * 1.08 + 0.14)), u_glitch * 0.58);
+            }
+          }
+
+          // 2. 基本の色味調整（Color）
+          // 露出
+          col *= pow(2.0, u_exposure * 1.45);
+
+          // 色温度（青 ⇔ 黄）＆ 色かぶり（緑 ⇔ マゼンタ）
+          vec3 wb = vec3(
+            1.0 + u_temperature * 0.26 + u_tint * 0.14,
+            1.0 - u_tint * 0.18,
+            1.0 - u_temperature * 0.28 + u_tint * 0.14
+          );
+          col *= wb;
+
+          // コントラスト
+          float contrastScale = (u_contrast >= 0.0)
+            ? (1.0 + u_contrast * 1.25)
+            : (1.0 + u_contrast * 0.65);
+          col = (col - 0.5) * contrastScale + 0.5;
+
+          // 彩度
+          float yBase = luma(col);
+          col = mix(vec3(yBase), col, max(0.0, 1.0 + u_saturation));
+
+          // フェード（黒の浮き具合）
+          if (u_fade > 0.001) {
+            float lift = u_fade * 0.26;
+            col = col * (1.0 - lift * 0.72) + vec3(lift);
+          }
+          col = clamp(col, 0.0, 1.0);
+
+          // 3. 色味・トーン調整プリセット適用
+          if (u_colorPreset > 0) {
+            col = applyColorPreset(col, u_colorPreset);
+          }
+
+          // 3.5. 独立・配色パターン（暗部＋アクセント2色）適用
+          if (u_paletteEnabled == 1) {
+            col = applyColorPalette(col, uv);
+          }
+
+          // 4. 雰囲気プリセット固有の色調・ライト効果適用
+          if (u_atmosPreset > 0) {
+            col = applyAtmosphereTone(col, uv, u_atmosPreset);
+          }
+
+          // 5. ブルーム（2段カスケードFBO合成）
+          if (u_bloom > 0.001) {
+            vec3 bloomMid = texture2D(u_bloomTexA, uv).rgb;
+            vec3 bloomWide = texture2D(u_bloomTexB, uv).rgb;
+            vec3 bloomSum = bloomMid * 0.58 + bloomWide * 0.92;
+
+            // プリセットごとにブルームの色味を最適化
+            if (u_atmosPreset == 1) {
+              bloomSum *= vec3(0.86, 0.93, 1.08); // 銀青ソフトブルーム
+            } else if (u_atmosPreset == 2) {
+              bloomSum *= vec3(1.08, 0.92, 0.86); // 暖色レトロハレーション
+            } else if (u_atmosPreset == 3) {
+              bloomSum *= 1.18;                   // 強めのネオンエッジグロー
+            }
+
+            // スクリーンブレンド＋微弱加算で白飛びを防ぎつつ輝く光のにじみ
+            vec3 screened = screenBlend(col, bloomSum * u_bloom * 1.15);
+            col = mix(col, screened, clamp(u_bloom * 1.05, 0.0, 1.0));
+            col += bloomSum * u_bloom * 0.14;
+          }
+
+          // 6. フォグ／ヘイズ（多層ノイズ霧）
+          if (u_fog > 0.001) {
+            vec2 fogCoord = uv * vec2(u_aspect * 2.4, 2.4);
+            float n1 = fbm(fogCoord + vec2(1.4, 3.7));
+            float n2 = fbm(fogCoord * 2.1 - vec2(4.8, 1.9));
+            float fogNoise = mix(n1, n2, 0.45);
+
+            if (u_atmosPreset == 1) {
+              // シルバー・ドリームコア：画面下部を中心とした青白い霧
+              float bottomMask = pow(clamp(1.0 - uv.y * 1.15 + (fogNoise - 0.45) * 0.42, 0.0, 1.0), 1.45);
+              float upperMist = smoothstep(0.2, 1.0, fogNoise) * 0.20;
+              float density = clamp((bottomMask * 0.88 + upperMist) * u_fog * 0.82, 0.0, 0.82);
+              vec3 dreamFogCol = mix(vec3(0.56, 0.72, 0.88), vec3(0.80, 0.87, 0.95), fogNoise);
+              col = mix(col, screenBlend(col, dreamFogCol * 0.82), density);
+            } else {
+              // 通常／他プリセット：全体に柔らかな空気感ヘイズ＋下部の薄いもや
+              float hazeMask = (0.42 + 0.58 * fogNoise) * (0.65 + 0.35 * (1.0 - uv.y));
+              vec3 hazeColor = vec3(0.76, 0.80, 0.86);
+              if (u_atmosPreset == 2) hazeColor = vec3(0.86, 0.72, 0.66);
+              else if (u_paletteEnabled == 1) hazeColor = mix(u_paletteColorA, u_paletteColorB, clamp(0.5 + u_paletteBalance * 0.4, 0.0, 1.0)) * 0.82;
+              else if (u_atmosPreset == 3) hazeColor = vec3(0.32, 0.68, 0.82);
+              else if (u_atmosPreset == 4) hazeColor = vec3(0.66, 0.70, 0.68);
+              float density = clamp(hazeMask * u_fog * 0.56, 0.0, 0.68);
+              col = mix(col, screenBlend(col, hazeColor * 0.74), density);
+            }
+          }
+
+          // 7. 走査線（スキャンライン：解像度非依存の均一な見た目）
+          if (u_scanline > 0.001) {
+            float lineFreq = (u_atmosPreset == 4) ? 260.0 : 340.0;
+            float scan = 0.5 + 0.5 * sin(uv.y * lineFreq * 3.14159265 * 2.0);
+            float scanDarken = mix(1.0, 0.52 + 0.48 * scan, u_scanline * 0.78);
+            col *= scanDarken;
+
+            // VHS時は細い水平ノイズラインをわずかに混ぜる
+            if (u_atmosPreset == 4) {
+              float tapeLine = smoothstep(0.965, 1.0, hash12(vec2(floor(uv.y * 320.0), 4.2)));
+              col += vec3(0.14) * tapeLine * u_scanline;
+            }
+          }
+
+          // 8. フィルム粒子（グレイン：基準解像度スケールで書き出し時も粒子感を維持）
+          if (u_grain > 0.001) {
+            vec2 grainCoord = floor(uv * vec2(1100.0 * u_aspect, 1100.0));
+            float g1 = hash12(grainCoord + vec2(13.7, 29.3)) - 0.5;
+            float g2 = hash12(grainCoord * 0.5 + vec2(71.1, 19.7)) - 0.5;
+            float grainVal = (g1 * 0.72 + g2 * 0.28);
+            // 中間調に最も自然に乗るフィルム特性
+            float midWeight = 1.0 - abs(luma(col) - 0.5) * 0.85;
+            col += vec3(grainVal) * u_grain * 0.24 * midWeight;
+          }
+
+          // 9. ビネット（周辺減光）
+          if (u_vignette > 0.001) {
+            vec2 vigUv = (uv - 0.5) * vec2(max(1.0, u_aspect * 0.85), max(1.0, 0.85 / max(0.3, u_aspect)));
+            float dist = length(vigUv) * 1.45;
+            float vig = smoothstep(0.38, 1.28, dist);
+            col *= 1.0 - vig * u_vignette * 0.78;
+          }
+
+          col = clamp(col, 0.0, 1.0);
+
+          // 10. フィルター強度（元画像と加工後のブレンド）
+          float blendAmt = clamp(u_intensity, 0.0, 1.0);
+          vec3 finalCol = mix(origSample.rgb, col, blendAmt);
+          float finalAlpha = mix(origSample.a, alpha, blendAmt);
+          gl_FragColor = vec4(finalCol, finalAlpha);
+        }
+      `;
+
+      /* =========================================================
+         4. WebGL マルチパス・シェーダーエンジン
+         ========================================================= */
+      class WebGLImageProcessor {
+        constructor(canvas) {
+          this.canvas = canvas;
+          const gl = canvas.getContext("webgl", {
+            alpha: true,
+            antialias: false,
+            premultipliedAlpha: false,
+            preserveDrawingBuffer: true
+          }) || canvas.getContext("experimental-webgl", {
+            alpha: true,
+            antialias: false,
+            premultipliedAlpha: false,
+            preserveDrawingBuffer: true
+          });
+
+          if (!gl) {
+            throw new Error("このブラウザでは WebGL が利用できません。");
+          }
+          this.gl = gl;
+          this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+
+          this.imageTexture = null;
+          this.imageWidth = 1;
+          this.imageHeight = 1;
+          this.bloomTargets = null;
+
+          this._initQuad();
+          this._initPrograms();
+        }
+
+        _compileShader(type, source) {
+          const gl = this.gl;
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+            const log = gl.getShaderInfoLog(shader);
+            gl.deleteShader(shader);
+            throw new Error("シェーダーのコンパイルに失敗しました:\n" + log);
+          }
+          return shader;
+        }
+
+        _createProgram(vsSource, fsSource) {
+          const gl = this.gl;
+          const vs = this._compileShader(gl.VERTEX_SHADER, vsSource);
+          const fs = this._compileShader(gl.FRAGMENT_SHADER, fsSource);
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            const log = gl.getProgramInfoLog(prog);
+            throw new Error("シェーダープログラムのリンクに失敗しました:\n" + log);
+          }
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          return prog;
+        }
+
+        _initQuad() {
+          const gl = this.gl;
+          this.quadBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+          gl.bufferData(
+            gl.ARRAY_BUFFER,
+            new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+            gl.STATIC_DRAW
+          );
+        }
+
+        _initPrograms() {
+          this.progBright = this._createProgram(VERTEX_SHADER_SRC, BRIGHT_EXTRACT_FRAG_SRC);
+          this.progBlur = this._createProgram(VERTEX_SHADER_SRC, BLUR_FRAG_SRC);
+          this.progComposite = this._createProgram(VERTEX_SHADER_SRC, COMPOSITE_FRAG_SRC);
+        }
+
+        _createTexture(width, height, source = null) {
+          const gl = this.gl;
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+          if (source) {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+          } else {
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          }
+          return tex;
+        }
+
+        _createFBO(width, height) {
+          const gl = this.gl;
+          const tex = this._createTexture(width, height, null);
+          const fbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          return { fbo, tex, width, height };
+        }
+
+        _destroyBloomTargets() {
+          if (!this.bloomTargets) return;
+          const gl = this.gl;
+          for (const key of Object.keys(this.bloomTargets)) {
+            const target = this.bloomTargets[key];
+            gl.deleteFramebuffer(target.fbo);
+            gl.deleteTexture(target.tex);
+          }
+          this.bloomTargets = null;
+        }
+
+        _rebuildBloomTargets() {
+          this._destroyBloomTargets();
+          const aspect = this.imageWidth / Math.max(1, this.imageHeight);
+
+          // プレビューと元解像度書き出しでブルームの広がり比率を完全一致させるため固定基準サイズを使用
+          const makeSize = (maxSide) => {
+            let w, h;
+            if (aspect >= 1) {
+              w = maxSide;
+              h = Math.max(16, Math.round(maxSide / aspect));
+            } else {
+              h = maxSide;
+              w = Math.max(16, Math.round(maxSide * aspect));
+            }
+            return [w, h];
+          };
+
+          const [wA, hA] = makeSize(512);
+          const [wB, hB] = makeSize(224);
+
+          this.bloomTargets = {
+            a1: this._createFBO(wA, hA),
+            a2: this._createFBO(wA, hA),
+            b1: this._createFBO(wB, hB),
+            b2: this._createFBO(wB, hB)
+          };
+        }
+
+        /**
+         * 画像（HTMLImageElement / HTMLCanvasElement）をGPUテクスチャとして転送
+         */
+        setImage(source, width, height) {
+          const gl = this.gl;
+          let uploadSource = source;
+          let finalW = width;
+          let finalH = height;
+
+          // 万が一GPUの最大テクスチャサイズを超える超巨大画像だった場合は安全にリサイズ
+          if (width > this.maxTextureSize || height > this.maxTextureSize) {
+            const scale = Math.min(this.maxTextureSize / width, this.maxTextureSize / height);
+            finalW = Math.floor(width * scale);
+            finalH = Math.floor(height * scale);
+            const tmp = document.createElement("canvas");
+            tmp.width = finalW;
+            tmp.height = finalH;
+            const ctx = tmp.getContext("2d");
+            ctx.drawImage(source, 0, 0, finalW, finalH);
+            uploadSource = tmp;
+          }
+
+          if (this.imageTexture) {
+            gl.deleteTexture(this.imageTexture);
+          }
+
+          this.imageWidth = finalW;
+          this.imageHeight = finalH;
+          this.imageTexture = this._createTexture(finalW, finalH, uploadSource);
+          this._rebuildBloomTargets();
+
+          return { width: finalW, height: finalH };
+        }
+
+        _bindQuad(program) {
+          const gl = this.gl;
+          const loc = gl.getAttribLocation(program, "a_pos");
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        }
+
+        _renderBloomPasses(atmosShaderId, bloomNorm, palette) {
+          const gl = this.gl;
+          const bt = this.bloomTargets;
+
+          // Pass 1: 明部＆エッジ抽出 → a1
+          gl.bindFramebuffer(gl.FRAMEBUFFER, bt.a1.fbo);
+          gl.viewport(0, 0, bt.a1.width, bt.a1.height);
+          gl.useProgram(this.progBright);
+          this._bindQuad(this.progBright);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.imageTexture);
+          gl.uniform1i(gl.getUniformLocation(this.progBright, "u_tex"), 0);
+          gl.uniform2f(gl.getUniformLocation(this.progBright, "u_texelSize"), 1.0 / bt.a1.width, 1.0 / bt.a1.height);
+          gl.uniform1i(gl.getUniformLocation(this.progBright, "u_atmosPreset"), atmosShaderId);
+          gl.uniform1f(gl.getUniformLocation(this.progBright, "u_bloom"), bloomNorm);
+          gl.uniform1i(gl.getUniformLocation(this.progBright, "u_paletteEnabled"), palette.enabled);
+          gl.uniform3fv(gl.getUniformLocation(this.progBright, "u_paletteColorA"), palette.colorA);
+          gl.uniform3fv(gl.getUniformLocation(this.progBright, "u_paletteColorB"), palette.colorB);
+          gl.uniform1f(gl.getUniformLocation(this.progBright, "u_paletteBalance"), palette.balance);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          // Pass 2: 中半径ブラー（水平 a1→a2、垂直 a2→a1）
+          gl.useProgram(this.progBlur);
+          this._bindQuad(this.progBlur);
+          const uTexLoc = gl.getUniformLocation(this.progBlur, "u_tex");
+          const uDirLoc = gl.getUniformLocation(this.progBlur, "u_direction");
+          gl.uniform1i(uTexLoc, 0);
+
+          const runBlur = (srcTarget, dstTarget, dirX, dirY) => {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, dstTarget.fbo);
+            gl.viewport(0, 0, dstTarget.width, dstTarget.height);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, srcTarget.tex);
+            gl.uniform2f(uDirLoc, dirX, dirY);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          };
+
+          const spreadA = 1.45;
+          runBlur(bt.a1, bt.a2, spreadA / bt.a1.width, 0.0);
+          runBlur(bt.a2, bt.a1, 0.0, spreadA / bt.a1.height);
+
+          // Pass 3: 広半径ソフトブラー（a1 → b1 → b2 → b1 を2往復）
+          const spreadB1 = 1.8;
+          runBlur(bt.a1, bt.b1, spreadB1 / bt.b1.width, 0.0);
+          runBlur(bt.b1, bt.b2, 0.0, spreadB1 / bt.b1.height);
+          const spreadB2 = 2.6;
+          runBlur(bt.b2, bt.b1, spreadB2 / bt.b1.width, 0.0);
+          runBlur(bt.b1, bt.b2, 0.0, spreadB2 / bt.b1.height);
+        }
+
+        /**
+         * 指定の描画サイズでレンダリングを実行
+         */
+        render(renderWidth, renderHeight, options) {
+          if (!this.imageTexture || !this.bloomTargets) return;
+          const gl = this.gl;
+
+          if (this.canvas.width !== renderWidth || this.canvas.height !== renderHeight) {
+            this.canvas.width = renderWidth;
+            this.canvas.height = renderHeight;
+          }
+
+          const palette = options.palette || {
+            enabled: 0,
+            shadow: [0.03, 0.11, 0.21],
+            colorA: [0.11, 0.92, 1.0],
+            colorB: [1.0, 0.20, 0.66],
+            strength: 0.75,
+            balance: 0.0
+          };
+
+          const bloomNorm = options.params.bloom / 100.0;
+          if (bloomNorm > 0.001 && options.compareMode !== 1) {
+            this._renderBloomPasses(options.atmosShaderId, bloomNorm, palette);
+          }
+
+          // Pass 4: 最終合成をデフォルトフレームバッファへ描画
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, renderWidth, renderHeight);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+
+          gl.useProgram(this.progComposite);
+          this._bindQuad(this.progComposite);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, this.imageTexture);
+          gl.uniform1i(gl.getUniformLocation(this.progComposite, "u_tex"), 0);
+
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, this.bloomTargets.a1.tex);
+          gl.uniform1i(gl.getUniformLocation(this.progComposite, "u_bloomTexA"), 1);
+
+          gl.activeTexture(gl.TEXTURE2);
+          gl.bindTexture(gl.TEXTURE_2D, this.bloomTargets.b2.tex);
+          gl.uniform1i(gl.getUniformLocation(this.progComposite, "u_bloomTexB"), 2);
+
+          const p = options.params;
+          const setF = (name, v) => gl.uniform1f(gl.getUniformLocation(this.progComposite, name), v);
+          const setI = (name, v) => gl.uniform1i(gl.getUniformLocation(this.progComposite, name), v);
+
+          setF("u_aspect", this.imageWidth / Math.max(1, this.imageHeight));
+          setI("u_atmosPreset", options.atmosShaderId);
+          setI("u_colorPreset", options.colorShaderId);
+
+          setF("u_intensity", p.intensity / 100.0);
+          setF("u_exposure", p.exposure / 100.0);
+          setF("u_contrast", p.contrast / 100.0);
+          setF("u_saturation", p.saturation / 100.0);
+          setF("u_temperature", p.temperature / 100.0);
+          setF("u_tint", p.tint / 100.0);
+          setF("u_fade", p.fade / 100.0);
+
+          setF("u_bloom", p.bloom / 100.0);
+          setF("u_fog", p.fog / 100.0);
+          setF("u_chroma", p.chroma / 100.0);
+          setF("u_grain", p.grain / 100.0);
+          setF("u_vignette", p.vignette / 100.0);
+          setF("u_scanline", p.scanline / 100.0);
+          setF("u_glitch", (p.glitch || 0) / 100.0);
+          setF("u_glitchSeed", options.glitchSeed || 1.0);
+
+          setI("u_paletteEnabled", palette.enabled);
+          gl.uniform3fv(gl.getUniformLocation(this.progComposite, "u_paletteShadow"), palette.shadow);
+          gl.uniform3fv(gl.getUniformLocation(this.progComposite, "u_paletteColorA"), palette.colorA);
+          gl.uniform3fv(gl.getUniformLocation(this.progComposite, "u_paletteColorB"), palette.colorB);
+          setF("u_paletteStrength", palette.strength);
+          setF("u_paletteBalance", palette.balance);
+
+          setI("u_compareMode", options.compareMode);
+          setF("u_splitPos", options.splitPos);
+
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+
+      /* =========================================================
+         5. 初期表示用サンプルイラスト生成（ローカル完結・CORS安全）
+         ========================================================= */
+      function createSampleIllustration() {
+        const w = 1200;
+        const h = 900;
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+
+        // 夜明け前の深い空グラデーション
+        const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+        sky.addColorStop(0.0, "#11192e");
+        sky.addColorStop(0.38, "#22345c");
+        sky.addColorStop(0.72, "#59557a");
+        sky.addColorStop(1.0, "#c2877a");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // 星空
+        for (let i = 0; i < 110; i++) {
+          const sx = (Math.sin(i * 127.1) * 43758.5453) % 1;
+          const sy = (Math.sin(i * 311.7) * 43758.5453) % 1;
+          const x = Math.abs(sx) * w;
+          const y = Math.abs(sy) * h * 0.56;
+          const r = 0.7 + (i % 4) * 0.45;
+          ctx.fillStyle = `rgba(235, 244, 255, ${0.35 + (i % 5) * 0.14})`;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 大きな満月と柔らかいハロー
+        const moonX = w * 0.68;
+        const moonY = h * 0.28;
+        const halo = ctx.createRadialGradient(moonX, moonY, 36, moonX, moonY, 240);
+        halo.addColorStop(0, "rgba(255, 242, 224, 0.55)");
+        halo.addColorStop(0.4, "rgba(182, 208, 248, 0.20)");
+        halo.addColorStop(1, "rgba(182, 208, 248, 0.0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 240, 0, Math.PI * 2);
+        ctx.fill();
+
+        const moonGrad = ctx.createRadialGradient(moonX - 18, moonY - 18, 8, moonX, moonY, 72);
+        moonGrad.addColorStop(0, "#fffdf8");
+        moonGrad.addColorStop(0.75, "#f4e7d4");
+        moonGrad.addColorStop(1, "#d7c8be");
+        ctx.fillStyle = moonGrad;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, 70, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 雲の帯
+        const drawCloud = (cx, cy, rx, ry, color) => {
+          const g = ctx.createRadialGradient(cx, cy, rx * 0.1, cx, cy, rx);
+          g.addColorStop(0, color);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(1, ry / rx);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawCloud(w * 0.25, h * 0.36, 290, 55, "rgba(220, 170, 175, 0.28)");
+        drawCloud(w * 0.72, h * 0.44, 340, 60, "rgba(245, 194, 168, 0.34)");
+
+        // 遠景の山並み
+        ctx.fillStyle = "#28334f";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.68);
+        ctx.lineTo(w * 0.16, h * 0.50);
+        ctx.lineTo(w * 0.34, h * 0.61);
+        ctx.lineTo(w * 0.52, h * 0.47);
+        ctx.lineTo(w * 0.72, h * 0.59);
+        ctx.lineTo(w * 0.88, h * 0.52);
+        ctx.lineTo(w, h * 0.60);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 湖面（反射）
+        const lake = ctx.createLinearGradient(0, h * 0.64, 0, h);
+        lake.addColorStop(0.0, "#3b4768");
+        lake.addColorStop(0.45, "#232e48");
+        lake.addColorStop(1.0, "#121726");
+        ctx.fillStyle = lake;
+        ctx.fillRect(0, h * 0.64, w, h * 0.36);
+
+        // 月の光の水面反射
+        for (let i = 0; i < 24; i++) {
+          const y = h * 0.66 + i * 11;
+          const span = Math.max(14, 120 - i * 3.8 + Math.sin(i * 1.9) * 24);
+          ctx.fillStyle = `rgba(255, 234, 206, ${Math.max(0.06, 0.45 - i * 0.016)})`;
+          ctx.fillRect(moonX - span * 0.5, y, span, 4);
+        }
+
+        // 近景のシルエット（丘・電柱・街灯・建物のシルエット）
+        ctx.fillStyle = "#121520";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.72);
+        ctx.quadraticCurveTo(w * 0.24, h * 0.60, w * 0.46, h * 0.78);
+        ctx.quadraticCurveTo(w * 0.75, h * 0.92, w, h * 0.76);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // 左側の小さな家と暖かい窓明かり（ブルーム・色収差が映えるポイント）
+        ctx.fillStyle = "#161a26";
+        ctx.fillRect(w * 0.14, h * 0.58, 120, 96);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.125, h * 0.585);
+        ctx.lineTo(w * 0.19, h * 0.525);
+        ctx.lineTo(w * 0.255, h * 0.585);
+        ctx.closePath();
+        ctx.fill();
+
+        // 発光する窓
+        ctx.fillStyle = "#ffd188";
+        ctx.fillRect(w * 0.16, h * 0.605, 28, 32);
+        ctx.fillRect(w * 0.20, h * 0.605, 28, 32);
+
+        // ネオン看板風のシアン＆ピンクアクセント（サイバーパンク／ドリームコア確認用）
+        ctx.fillStyle = "#4ff2ff";
+        ctx.fillRect(w * 0.30, h * 0.54, 10, 74);
+        ctx.fillStyle = "#ff5a8d";
+        ctx.fillRect(w * 0.315, h * 0.56, 36, 14);
+
+        // 街灯と光輪
+        const lampX = w * 0.42;
+        const lampY = h * 0.61;
+        ctx.strokeStyle = "#141824";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(lampX, h * 0.80);
+        ctx.lineTo(lampX, lampY);
+        ctx.lineTo(lampX + 26, lampY);
+        ctx.stroke();
+
+        const lampGlow = ctx.createRadialGradient(lampX + 26, lampY + 6, 4, lampX + 26, lampY + 6, 64);
+        lampGlow.addColorStop(0, "rgba(255, 232, 185, 0.95)");
+        lampGlow.addColorStop(0.35, "rgba(255, 190, 120, 0.35)");
+        lampGlow.addColorStop(1, "rgba(255, 190, 120, 0)");
+        ctx.fillStyle = lampGlow;
+        ctx.beginPath();
+        ctx.arc(lampX + 26, lampY + 6, 64, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fff8e7";
+        ctx.beginPath();
+        ctx.arc(lampX + 26, lampY + 6, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 電線（細い線画のエッジグローや走査線チェック用）
+        ctx.strokeStyle = "rgba(18, 22, 34, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.42);
+        ctx.quadraticCurveTo(w * 0.32, h * 0.52, w * 0.55, h * 0.47);
+        ctx.quadraticCurveTo(w * 0.78, h * 0.43, w, h * 0.48);
+        ctx.stroke();
+
+        // 右下の人物シルエット
+        ctx.fillStyle = "#0e111a";
+        ctx.beginPath();
+        ctx.arc(w * 0.56, h * 0.71, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(w * 0.545, h * 0.725);
+        ctx.lineTo(w * 0.575, h * 0.725);
+        ctx.lineTo(w * 0.588, h * 0.85);
+        ctx.lineTo(w * 0.532, h * 0.85);
+        ctx.closePath();
+        ctx.fill();
+
+        return c;
+      }
+
+      /* =========================================================
+         6. DOM参照と初期化
+         ========================================================= */
+      const els = {
+        previewCanvas: document.getElementById("previewCanvas"),
+        canvasViewport: document.getElementById("canvasViewport"),
+        canvasFrame: document.getElementById("canvasFrame"),
+        dropZone: document.getElementById("dropZone"),
+        dropOverlay: document.getElementById("dropOverlay"),
+        fileInput: document.getElementById("fileInput"),
+        openFileBtn: document.getElementById("openFileBtn"),
+        exportBtn: document.getElementById("exportBtn"),
+        imageNameText: document.getElementById("imageNameText"),
+        imageDimText: document.getElementById("imageDimText"),
+        holdBeforeBtn: document.getElementById("holdBeforeBtn"),
+        holdBadge: document.getElementById("holdBadge"),
+        splitToggleBtn: document.getElementById("splitToggleBtn"),
+        splitOverlay: document.getElementById("splitOverlay"),
+        splitLine: document.getElementById("splitLine"),
+        splitHandle: document.getElementById("splitHandle"),
+        resetAllBtn: document.getElementById("resetAllBtn"),
+        resetAtmosBtn: document.getElementById("resetAtmosBtn"),
+        resetColorPresetBtn: document.getElementById("resetColorPresetBtn"),
+        resetColorSlidersBtn: document.getElementById("resetColorSlidersBtn"),
+        resetEffectSlidersBtn: document.getElementById("resetEffectSlidersBtn"),
+        rerollGlitchBtn: document.getElementById("rerollGlitchBtn"),
+        colorPalettePanel: document.getElementById("colorPalettePanel"),
+        paletteStatusBadge: document.getElementById("paletteStatusBadge"),
+        colorPaletteList: document.getElementById("colorPaletteList"),
+        swapPaletteColorsBtn: document.getElementById("swapPaletteColorsBtn"),
+        resetPaletteBtn: document.getElementById("resetPaletteBtn"),
+        paletteShadowPicker: document.getElementById("paletteShadowPicker"),
+        paletteShadowHex: document.getElementById("paletteShadowHex"),
+        paletteColorAPicker: document.getElementById("paletteColorAPicker"),
+        paletteColorAHex: document.getElementById("paletteColorAHex"),
+        paletteColorBPicker: document.getElementById("paletteColorBPicker"),
+        paletteColorBHex: document.getElementById("paletteColorBHex"),
+        sliderPaletteStrength: document.getElementById("slider-paletteStrength"),
+        valPaletteStrength: document.getElementById("val-paletteStrength"),
+        sliderPaletteBalance: document.getElementById("slider-paletteBalance"),
+        valPaletteBalance: document.getElementById("val-paletteBalance"),
+        sliderPaletteHue: document.getElementById("slider-paletteHue"),
+        valPaletteHue: document.getElementById("val-paletteHue"),
+        atmosPresetList: document.getElementById("atmosPresetList"),
+        colorPresetList: document.getElementById("colorPresetList"),
+        customPresetForm: document.getElementById("customPresetForm"),
+        customPresetName: document.getElementById("customPresetName"),
+        customPresetList: document.getElementById("customPresetList"),
+        toast: document.getElementById("toast")
+      };
+
+      let processor;
+      try {
+        processor = new WebGLImageProcessor(els.previewCanvas);
+      } catch (err) {
+        alert(err.message);
+        return;
+      }
+
+      /* =========================================================
+         7. レンダリング＆サイズ計算
+         ========================================================= */
+      let rafId = 0;
+
+      function getAtmosShaderId() {
+        const found = ATMOS_PRESETS.find((p) => p.id === state.atmosPresetId);
+        return found ? found.shaderId : 0;
+      }
+
+      function getColorShaderId() {
+        const found = COLOR_PRESETS.find((p) => p.id === state.colorPresetId);
+        return found ? found.shaderId : 0;
+      }
+
+      function getPreviewRenderSize() {
+        const rect = els.canvasViewport.getBoundingClientRect();
+        const padX = 48;
+        const padY = 32;
+        const availW = Math.max(120, rect.width - padX);
+        const availH = Math.max(120, rect.height - padY);
+
+        const imgW = state.imageWidth;
+        const imgH = state.imageHeight;
+        const scale = Math.min(availW / imgW, availH / imgH, 1.0);
+        const cssW = Math.max(1, Math.round(imgW * scale));
+        const cssH = Math.max(1, Math.round(imgH * scale));
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const pixelW = Math.min(imgW, Math.max(1, Math.round(cssW * dpr)));
+        const pixelH = Math.min(imgH, Math.max(1, Math.round(cssH * dpr)));
+
+        return { cssW, cssH, pixelW, pixelH };
+      }
+
+      function renderNow() {
+        rafId = 0;
+        const { cssW, cssH, pixelW, pixelH } = getPreviewRenderSize();
+        els.previewCanvas.style.width = cssW + "px";
+        els.previewCanvas.style.height = cssH + "px";
+        els.canvasFrame.style.width = cssW + "px";
+        els.canvasFrame.style.height = cssH + "px";
+
+        const compareMode = state.holdBefore ? 1 : (state.splitEnabled ? 2 : 0);
+
+        processor.render(pixelW, pixelH, {
+          atmosShaderId: getAtmosShaderId(),
+          colorShaderId: getColorShaderId(),
+          params: state.params,
+          palette: getEffectivePaletteUniforms(),
+          glitchSeed: state.glitchSeed,
+          compareMode,
+          splitPos: state.splitPos
+        });
+      }
+
+      function scheduleRender() {
+        if (!rafId) {
+          rafId = requestAnimationFrame(renderNow);
+        }
+      }
+
+      /* =========================================================
+         8. UI 同期・トースト通知
+         ========================================================= */
+      let toastTimer = null;
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove("visible");
+        }, 2400);
+      }
+
+      function formatSliderValue(key, val) {
+        if (key === "intensity") return `${val}%`;
+        if (val > 0 && ["exposure", "contrast", "saturation", "temperature", "tint"].includes(key)) {
+          return `+${val}`;
+        }
+        return `${val}`;
+      }
+
+      function syncSlidersUI() {
+        for (const key of ALL_SLIDER_KEYS) {
+          const input = document.getElementById(`slider-${key}`);
+          const label = document.getElementById(`val-${key}`);
+          const val = state.params[key];
+          if (input) input.value = String(val);
+          if (label) label.textContent = formatSliderValue(key, val);
+        }
+      }
+
+      function syncPaletteUI() {
+        const cfg = state.palette;
+        els.colorPalettePanel.classList.toggle("active", cfg.enabled);
+        els.paletteStatusBadge.textContent = cfg.enabled ? "適用中" : "OFF";
+
+        els.paletteShadowPicker.value = cfg.shadow;
+        els.paletteShadowHex.textContent = cfg.shadow.toUpperCase();
+        els.paletteColorAPicker.value = cfg.colorA;
+        els.paletteColorAHex.textContent = cfg.colorA.toUpperCase();
+        els.paletteColorBPicker.value = cfg.colorB;
+        els.paletteColorBHex.textContent = cfg.colorB.toUpperCase();
+
+        els.sliderPaletteStrength.value = String(cfg.strength);
+        els.valPaletteStrength.textContent = `${cfg.strength}%`;
+
+        els.sliderPaletteBalance.value = String(cfg.balance);
+        els.valPaletteBalance.textContent = cfg.balance > 0 ? `+${cfg.balance}` : `${cfg.balance}`;
+
+        els.sliderPaletteHue.value = String(cfg.hue);
+        els.valPaletteHue.textContent = cfg.hue > 0 ? `+${cfg.hue}°` : `${cfg.hue}°`;
+
+        els.colorPaletteList.querySelectorAll(".cyber-palette-btn").forEach((btn) => {
+          btn.classList.toggle("active", cfg.enabled && btn.dataset.paletteId === cfg.paletteId);
+        });
+      }
+
+      function syncPresetCardsUI() {
+        els.atmosPresetList.querySelectorAll(".preset-card").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.presetId === state.atmosPresetId);
+        });
+        els.colorPresetList.querySelectorAll(".preset-card").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.presetId === state.colorPresetId);
+        });
+        syncPaletteUI();
+      }
+
+      function updateImageInfoUI() {
+        els.imageNameText.textContent = state.imageName;
+        els.imageDimText.textContent = `${state.imageWidth} × ${state.imageHeight}`;
+      }
+
+      /* =========================================================
+         9. プリセットカード生成＆適用ロジック
+         ========================================================= */
+      function buildPresetCards() {
+        // 雰囲気エフェクト・プリセット
+        els.atmosPresetList.innerHTML = "";
+        for (const preset of ATMOS_PRESETS) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-card";
+          btn.dataset.presetId = preset.id;
+          btn.title = preset.name;
+          btn.innerHTML = `
+            <div class="preset-swatch" style="background: ${preset.swatch};"></div>
+            <span class="preset-name">${preset.name}</span>
+          `;
+          btn.addEventListener("click", () => selectAtmosPreset(preset.id));
+          els.atmosPresetList.appendChild(btn);
+        }
+
+        // 色味・トーン調整プリセット
+        els.colorPresetList.innerHTML = "";
+        for (const preset of COLOR_PRESETS) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-card";
+          btn.dataset.presetId = preset.id;
+          btn.title = preset.name;
+          btn.innerHTML = `
+            <div class="preset-swatch" style="background: ${preset.swatch};"></div>
+            <span class="preset-name">${preset.name}</span>
+          `;
+          btn.addEventListener("click", () => selectColorPreset(preset.id));
+          els.colorPresetList.appendChild(btn);
+        }
+
+        // 独立・配色パターンボタン生成
+        els.colorPaletteList.innerHTML = "";
+        for (const pal of COLOR_PALETTES) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cyber-palette-btn";
+          btn.dataset.paletteId = pal.id;
+          btn.innerHTML = `
+            <span class="cyber-palette-dots" aria-hidden="true">
+              <span class="cyber-palette-dot" style="background: ${pal.shadow};"></span>
+              <span class="cyber-palette-dot" style="background: ${pal.colorA};"></span>
+              <span class="cyber-palette-dot" style="background: ${pal.colorB};"></span>
+            </span>
+            <span class="cyber-palette-label">${pal.name}</span>
+          `;
+          btn.addEventListener("click", () => {
+            // すでに選択中のパターンを再クリックした場合はOFFへトグル
+            if (state.palette.enabled && state.palette.paletteId === pal.id) {
+              state.palette.enabled = false;
+              state.palette.paletteId = "none";
+            } else {
+              state.palette.enabled = true;
+              state.palette.paletteId = pal.id;
+              state.palette.shadow = pal.shadow;
+              state.palette.colorA = pal.colorA;
+              state.palette.colorB = pal.colorB;
+              state.palette.hue = 0;
+              if (state.params.intensity === 0) state.params.intensity = 100;
+            }
+            syncPaletteUI();
+            syncSlidersUI();
+            scheduleRender();
+          });
+          els.colorPaletteList.appendChild(btn);
+        }
+
+        syncPresetCardsUI();
+      }
+
+      function selectAtmosPreset(id) {
+        const preset = ATMOS_PRESETS.find((p) => p.id === id);
+        if (!preset) return;
+        state.atmosPresetId = preset.id;
+        for (const key of EFFECT_KEYS) {
+          state.params[key] = preset.effects[key];
+        }
+        // サイバーパンク選択時に配色パターンがOFFなら、定番の「シアン × ピンク」を自動ON（既に別配色を選んでいれば維持）
+        if (id === "cyberpunk" && !state.palette.enabled) {
+          const defPal = COLOR_PALETTES[0];
+          state.palette.enabled = true;
+          state.palette.paletteId = defPal.id;
+          state.palette.shadow = defPal.shadow;
+          state.palette.colorA = defPal.colorA;
+          state.palette.colorB = defPal.colorB;
+          state.palette.hue = 0;
+        }
+        // フィルター強度が0のままだったら見やすいよう100%へ戻す
+        if (state.params.intensity === 0 && id !== "none") {
+          state.params.intensity = 100;
+        }
+        syncPresetCardsUI();
+        syncSlidersUI();
+        scheduleRender();
+      }
+
+      function selectColorPreset(id) {
+        const preset = COLOR_PRESETS.find((p) => p.id === id);
+        if (!preset) return;
+        state.colorPresetId = preset.id;
+        for (const key of COLOR_KEYS) {
+          state.params[key] = preset.color[key];
+        }
+        if (state.params.intensity === 0 && id !== "none") {
+          state.params.intensity = 100;
+        }
+        syncPresetCardsUI();
+        syncSlidersUI();
+        scheduleRender();
+      }
+
+      /* =========================================================
+         10. スライダー＆リセットイベント
+         ========================================================= */
+      function bindSliderEvents() {
+        for (const key of ALL_SLIDER_KEYS) {
+          const input = document.getElementById(`slider-${key}`);
+          input.addEventListener("input", () => {
+            const num = Number(input.value);
+            state.params[key] = num;
+            const valEl = document.getElementById(`val-${key}`);
+            if (valEl) valEl.textContent = formatSliderValue(key, num);
+            scheduleRender();
+          });
+        }
+
+        // ラベルまたは数値のダブルクリックで個別リセット
+        document.querySelectorAll("[data-reset-key]").forEach((el) => {
+          el.addEventListener("dblclick", () => {
+            const key = el.dataset.resetKey;
+            if (!(key in DEFAULT_PARAMS)) return;
+            state.params[key] = DEFAULT_PARAMS[key];
+            syncSlidersUI();
+            scheduleRender();
+          });
+        });
+
+        els.resetAtmosBtn.addEventListener("click", () => selectAtmosPreset("none"));
+        els.resetColorPresetBtn.addEventListener("click", () => selectColorPreset("none"));
+
+        els.resetColorSlidersBtn.addEventListener("click", () => {
+          for (const key of COLOR_KEYS) state.params[key] = DEFAULT_PARAMS[key];
+          syncSlidersUI();
+          scheduleRender();
+          showToast("基本の色味スライダーをリセットしました");
+        });
+
+        els.resetEffectSlidersBtn.addEventListener("click", () => {
+          for (const key of EFFECT_KEYS) state.params[key] = DEFAULT_PARAMS[key];
+          state.glitchSeed = 1;
+          syncSlidersUI();
+          scheduleRender();
+          showToast("エフェクトスライダーをリセットしました");
+        });
+
+        els.rerollGlitchBtn.addEventListener("click", () => {
+          state.glitchSeed = Number((Math.random() * 990 + 2).toFixed(2));
+          if (state.params.glitch === 0) {
+            state.params.glitch = 50;
+            syncSlidersUI();
+          }
+          scheduleRender();
+        });
+
+        // 独立・配色パターン用カラーピッカー・スライダー・入替・解除
+        const onPaletteColorPick = (field, pickerEl) => {
+          state.palette.enabled = true;
+          state.palette[field] = pickerEl.value;
+          state.palette.paletteId = "custom";
+          syncPaletteUI();
+          scheduleRender();
+        };
+        els.paletteShadowPicker.addEventListener("input", () => onPaletteColorPick("shadow", els.paletteShadowPicker));
+        els.paletteColorAPicker.addEventListener("input", () => onPaletteColorPick("colorA", els.paletteColorAPicker));
+        els.paletteColorBPicker.addEventListener("input", () => onPaletteColorPick("colorB", els.paletteColorBPicker));
+
+        els.swapPaletteColorsBtn.addEventListener("click", () => {
+          state.palette.enabled = true;
+          const tmp = state.palette.colorA;
+          state.palette.colorA = state.palette.colorB;
+          state.palette.colorB = tmp;
+          state.palette.paletteId = "custom";
+          syncPaletteUI();
+          scheduleRender();
+        });
+
+        els.resetPaletteBtn.addEventListener("click", () => {
+          state.palette.enabled = false;
+          state.palette.paletteId = "none";
+          syncPaletteUI();
+          scheduleRender();
+          showToast("配色パターンを解除しました");
+        });
+
+        els.sliderPaletteStrength.addEventListener("input", () => {
+          state.palette.enabled = true;
+          state.palette.strength = Number(els.sliderPaletteStrength.value);
+          syncPaletteUI();
+          scheduleRender();
+        });
+        els.sliderPaletteBalance.addEventListener("input", () => {
+          state.palette.enabled = true;
+          state.palette.balance = Number(els.sliderPaletteBalance.value);
+          syncPaletteUI();
+          scheduleRender();
+        });
+        els.sliderPaletteHue.addEventListener("input", () => {
+          state.palette.enabled = true;
+          state.palette.hue = Number(els.sliderPaletteHue.value);
+          syncPaletteUI();
+          scheduleRender();
+        });
+
+        document.querySelectorAll("[data-palette-reset]").forEach((el) => {
+          el.addEventListener("dblclick", () => {
+            const k = el.dataset.paletteReset;
+            if (k in DEFAULT_PALETTE_CONFIG) {
+              state.palette[k] = DEFAULT_PALETTE_CONFIG[k];
+              syncPaletteUI();
+              scheduleRender();
+            }
+          });
+        });
+
+        els.resetAllBtn.addEventListener("click", () => {
+          state.atmosPresetId = "none";
+          state.colorPresetId = "none";
+          state.params = { ...DEFAULT_PARAMS };
+          state.palette = { ...DEFAULT_PALETTE_CONFIG };
+          state.glitchSeed = 1;
+          syncPresetCardsUI();
+          syncSlidersUI();
+          scheduleRender();
+          showToast("すべての設定を初期状態に戻しました");
+        });
+      }
+
+      /* =========================================================
+         11. Before / After 比較（長押し＆左右分割スライダー）
+         ========================================================= */
+      function setHoldBefore(active) {
+        if (state.holdBefore === active) return;
+        state.holdBefore = active;
+        els.holdBeforeBtn.classList.toggle("btn-active", active);
+        els.holdBadge.classList.toggle("visible", active);
+        scheduleRender();
+      }
+
+      function updateSplitVisual() {
+        const pct = (state.splitPos * 100).toFixed(2) + "%";
+        els.splitLine.style.left = pct;
+        els.splitHandle.style.left = pct;
+      }
+
+      function bindCompareEvents() {
+        // 長押しボタン（マウス・タッチ対応）
+        els.holdBeforeBtn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          els.holdBeforeBtn.setPointerCapture(e.pointerId);
+          setHoldBefore(true);
+        });
+        const releaseHold = () => setHoldBefore(false);
+        els.holdBeforeBtn.addEventListener("pointerup", releaseHold);
+        els.holdBeforeBtn.addEventListener("pointercancel", releaseHold);
+        els.holdBeforeBtn.addEventListener("lostpointercapture", releaseHold);
+
+        // Spaceキー長押しでも元画像比較（テキスト入力中は除く）
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "Space" && !e.repeat && document.activeElement?.tagName !== "INPUT") {
+            e.preventDefault();
+            setHoldBefore(true);
+          }
+        });
+        window.addEventListener("keyup", (e) => {
+          if (e.code === "Space") {
+            setHoldBefore(false);
+          }
+        });
+
+        // 分割比較トグル
+        els.splitToggleBtn.addEventListener("click", () => {
+          state.splitEnabled = !state.splitEnabled;
+          els.splitToggleBtn.classList.toggle("btn-active", state.splitEnabled);
+          els.splitOverlay.classList.toggle("active", state.splitEnabled);
+          updateSplitVisual();
+          scheduleRender();
+        });
+
+        // 分割ラインの左右ドラッグ
+        let draggingSplit = false;
+        const updateSplitFromClientX = (clientX) => {
+          const rect = els.canvasFrame.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const ratio = (clientX - rect.left) / rect.width;
+          state.splitPos = Math.min(0.98, Math.max(0.02, ratio));
+          updateSplitVisual();
+          scheduleRender();
+        };
+
+        els.splitOverlay.addEventListener("pointerdown", (e) => {
+          draggingSplit = true;
+          els.splitOverlay.setPointerCapture(e.pointerId);
+          updateSplitFromClientX(e.clientX);
+        });
+        els.splitOverlay.addEventListener("pointermove", (e) => {
+          if (!draggingSplit) return;
+          updateSplitFromClientX(e.clientX);
+        });
+        const endDrag = () => { draggingSplit = false; };
+        els.splitOverlay.addEventListener("pointerup", endDrag);
+        els.splitOverlay.addEventListener("pointercancel", endDrag);
+      }
+
+      /* =========================================================
+         12. 画像の読み込み（ファイル選択 / ドラッグ＆ドロップ）＆PNG書き出し
+         ========================================================= */
+      function loadImageFile(file) {
+        if (!file) return;
+        const validTypes = ["image/png", "image/jpeg", "image/webp"];
+        if (file.type && !validTypes.includes(file.type)) {
+          showToast("PNG / JPEG / WebP 形式の画像を選択してください");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const actual = processor.setImage(img, img.naturalWidth, img.naturalHeight);
+            state.imageName = file.name.replace(/\.[^.]+$/, "") || "image";
+            state.imageWidth = actual.width;
+            state.imageHeight = actual.height;
+            updateImageInfoUI();
+            renderNow();
+            if (actual.width !== img.naturalWidth || actual.height !== img.naturalHeight) {
+              showToast(`GPU上限に合わせ ${actual.width}×${actual.height} で読み込みました`);
+            } else {
+              showToast(`「${file.name}」を読み込みました`);
+            }
+          };
+          img.onerror = () => {
+            showToast("画像の読み込みに失敗しました");
+          };
+          img.src = reader.result;
+        };
+        reader.onerror = () => {
+          showToast("ファイルの読み取りに失敗しました");
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function exportFullResolutionPNG() {
+        const w = state.imageWidth;
+        const h = state.imageHeight;
+
+        // 元の解像度でフィルター適用後（compareMode: 0）を直接レンダリング
+        processor.render(w, h, {
+          atmosShaderId: getAtmosShaderId(),
+          colorShaderId: getColorShaderId(),
+          params: state.params,
+          palette: getEffectivePaletteUniforms(),
+          glitchSeed: state.glitchSeed,
+          compareMode: 0,
+          splitPos: 0.5
+        });
+
+        const safeName = (state.imageName || "illustration").replace(/[\\/:*?"<>|]/g, "_");
+        const suffix = state.atmosPresetId !== "none"
+          ? `_${state.atmosPresetId}`
+          : (state.colorPresetId !== "none" ? `_${state.colorPresetId}` : "_edited");
+        const filename = `${safeName}${suffix}.png`;
+
+        const restorePreview = () => {
+          renderNow();
+        };
+
+        if (els.previewCanvas.toBlob) {
+          els.previewCanvas.toBlob((blob) => {
+            restorePreview();
+            if (!blob) {
+              showToast("PNGの書き出しに失敗しました");
+              return;
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            showToast(`元解像度（${w} × ${h}）でPNGを書き出しました`);
+          }, "image/png");
+        } else {
+          const dataUrl = els.previewCanvas.toDataURL("image/png");
+          restorePreview();
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast(`元解像度（${w} × ${h}）でPNGを書き出しました`);
+        }
+      }
+
+      function bindFileEvents() {
+        els.openFileBtn.addEventListener("click", () => {
+          els.fileInput.value = "";
+          els.fileInput.click();
+        });
+
+        els.fileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) loadImageFile(file);
+        });
+
+        els.exportBtn.addEventListener("click", exportFullResolutionPNG);
+
+        // ドラッグ＆ドロップ（ウィンドウ全体でも反応させて操作しやすく）
+        let dragDepth = 0;
+        const onDragEnter = (e) => {
+          e.preventDefault();
+          dragDepth++;
+          els.dropOverlay.classList.add("visible");
+        };
+        const onDragOver = (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        };
+        const onDragLeave = (e) => {
+          e.preventDefault();
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
+            els.dropOverlay.classList.remove("visible");
+          }
+        };
+        const onDrop = (e) => {
+          e.preventDefault();
+          dragDepth = 0;
+          els.dropOverlay.classList.remove("visible");
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) loadImageFile(file);
+        };
+
+        window.addEventListener("dragenter", onDragEnter);
+        window.addEventListener("dragover", onDragOver);
+        window.addEventListener("dragleave", onDragLeave);
+        window.addEventListener("drop", onDrop);
+      }
+
+      /* =========================================================
+         13. カスタムプリセット保存（localStorage）
+         ========================================================= */
+      function loadCustomPresets() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveCustomPresetsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.customPresets));
+        } catch {
+          showToast("ローカル保存に失敗しました（ブラウザのストレージ容量を確認してください）");
+        }
+      }
+
+      function getPresetSummaryText(item) {
+        const atmos = ATMOS_PRESETS.find((p) => p.id === item.atmosPresetId)?.name || "なし";
+        const color = COLOR_PRESETS.find((p) => p.id === item.colorPresetId)?.name || "なし";
+        const pal = item.palette && item.palette.enabled
+          ? (COLOR_PALETTES.find((p) => p.id === item.palette.paletteId)?.name || "カスタム配色")
+          : null;
+        const intensity = item.params?.intensity ?? 100;
+        return pal
+          ? `雰囲気: ${atmos} / 配色: ${pal} / 強度 ${intensity}%`
+          : `雰囲気: ${atmos} / 色味: ${color} / 強度 ${intensity}%`;
+      }
+
+      function renderCustomPresetList() {
+        els.customPresetList.innerHTML = "";
+
+        if (state.customPresets.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "保存済みのカスタムプリセットはありません";
+          els.customPresetList.appendChild(empty);
+          return;
+        }
+
+        for (const item of state.customPresets) {
+          const row = document.createElement("div");
+          row.className = "custom-preset-item";
+
+          const main = document.createElement("div");
+          main.className = "custom-preset-main";
+          main.title = "クリックして設定を呼び出す";
+
+          const title = document.createElement("div");
+          title.className = "custom-preset-title";
+          title.textContent = item.name;
+
+          const meta = document.createElement("div");
+          meta.className = "custom-preset-meta";
+          meta.textContent = getPresetSummaryText(item);
+
+          main.appendChild(title);
+          main.appendChild(meta);
+          main.addEventListener("click", () => {
+            state.atmosPresetId = item.atmosPresetId || "none";
+            state.colorPresetId = item.colorPresetId || "none";
+            state.params = { ...DEFAULT_PARAMS, ...(item.params || {}) };
+            if (item.palette) {
+              state.palette = { ...DEFAULT_PALETTE_CONFIG, ...item.palette };
+            } else if (item.cyber) {
+              // 旧フォーマットからの後方互換読み込み
+              state.palette = {
+                ...DEFAULT_PALETTE_CONFIG,
+                enabled: item.atmosPresetId === "cyberpunk",
+                paletteId: item.cyber.paletteId || "custom",
+                shadow: item.cyber.shadow || DEFAULT_PALETTE_CONFIG.shadow,
+                colorA: item.cyber.neonA || DEFAULT_PALETTE_CONFIG.colorA,
+                colorB: item.cyber.neonB || DEFAULT_PALETTE_CONFIG.colorB,
+                strength: item.cyber.strength ?? DEFAULT_PALETTE_CONFIG.strength,
+                balance: item.cyber.balance ?? DEFAULT_PALETTE_CONFIG.balance,
+                hue: item.cyber.hue ?? DEFAULT_PALETTE_CONFIG.hue
+              };
+            } else {
+              state.palette = { ...DEFAULT_PALETTE_CONFIG };
+            }
+            state.glitchSeed = typeof item.glitchSeed === "number" ? item.glitchSeed : 1;
+            syncPresetCardsUI();
+            syncSlidersUI();
+            scheduleRender();
+            showToast(`「${item.name}」を呼び出しました`);
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-danger-ghost";
+          delBtn.title = "このカスタムプリセットを削除";
+          delBtn.innerHTML = `
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          `;
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            state.customPresets = state.customPresets.filter((p) => p.id !== item.id);
+            saveCustomPresetsToStorage();
+            renderCustomPresetList();
+            showToast(`「${item.name}」を削除しました`);
+          });
+
+          row.appendChild(main);
+          row.appendChild(delBtn);
+          els.customPresetList.appendChild(row);
+        }
+      }
+
+      function bindCustomPresetEvents() {
+        state.customPresets = loadCustomPresets();
+        renderCustomPresetList();
+
+        els.customPresetForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = els.customPresetName.value.trim();
+          if (!name) {
+            showToast("プリセット名を入力してください");
+            els.customPresetName.focus();
+            return;
+          }
+
+          const newEntry = {
+            id: "cp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            name,
+            atmosPresetId: state.atmosPresetId,
+            colorPresetId: state.colorPresetId,
+            params: { ...state.params },
+            palette: { ...state.palette },
+            glitchSeed: state.glitchSeed,
+            savedAt: Date.now()
+          };
+
+          // 同名がある場合は上書き更新
+          const existingIdx = state.customPresets.findIndex((p) => p.name === name);
+          if (existingIdx >= 0) {
+            state.customPresets[existingIdx] = newEntry;
+            showToast(`「${name}」を上書き保存しました`);
+          } else {
+            state.customPresets.unshift(newEntry);
+            showToast(`「${name}」を保存しました`);
+          }
+
+          saveCustomPresetsToStorage();
+          renderCustomPresetList();
+          els.customPresetName.value = "";
+        });
+      }
+
+      /* =========================================================
+         14. 起動処理
+         ========================================================= */
+      function init() {
+        buildPresetCards();
+        bindSliderEvents();
+        bindCompareEvents();
+        bindFileEvents();
+        bindCustomPresetEvents();
+
+        // 起動直後にサンプルイラストをロードしてすぐ試せるようにする
+        const sampleCanvas = createSampleIllustration();
+        const actual = processor.setImage(sampleCanvas, sampleCanvas.width, sampleCanvas.height);
+        state.imageWidth = actual.width;
+        state.imageHeight = actual.height;
+        updateImageInfoUI();
+        syncSlidersUI();
+
+        // ウィンドウ＆ビューポートリサイズに追従
+        window.addEventListener("resize", scheduleRender);
+        if (typeof ResizeObserver !== "undefined") {
+          new ResizeObserver(scheduleRender).observe(els.canvasViewport);
+        }
+        renderNow();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
