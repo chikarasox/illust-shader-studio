@@ -522,12 +522,19 @@
     }
 
     .preset-dock-meta {
-      width: 112px;
+      width: 148px;
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 2px;
+      align-items: stretch;
+      gap: 4px;
+    }
+
+    .preset-dock-meta-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
 
     .preset-dock-label {
@@ -549,11 +556,65 @@
       font-size: 10.5px;
       cursor: pointer;
       transition: color 0.15s ease;
+      white-space: nowrap;
     }
 
     .preset-dock-clear:hover {
       color: var(--text-primary);
       text-decoration: underline;
+    }
+
+    .preset-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .preset-tab {
+      position: relative;
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .preset-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .preset-tab.active {
+      background: var(--accent-soft);
+      color: #dce5ff;
+      box-shadow: inset 0 0 0 1px rgba(108, 140, 255, 0.45);
+    }
+
+    .preset-tab.has-selection::after {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #e5a94c;
+      flex-shrink: 0;
+    }
+
+    .preset-card[hidden] {
+      display: none;
     }
 
     /* プリセットカード（横一列スリムストリップ・狭い幅では横スクロール） */
@@ -1081,6 +1142,10 @@
         flex-direction: row;
         align-items: center;
         justify-content: space-between;
+        gap: 8px;
+      }
+      .preset-dock-meta-head {
+        gap: 8px;
       }
       .toast {
         left: 50%;
@@ -1210,11 +1275,13 @@
           <!-- 行1: 雰囲気エフェクト・プリセット -->
           <div class="preset-dock-row">
             <div class="preset-dock-meta">
-              <span class="preset-dock-label">
-                <span class="section-title-dot"></span>
-                雰囲気エフェクト
-              </span>
-              <button type="button" class="preset-dock-clear" id="resetAtmosBtn">解除</button>
+              <div class="preset-dock-meta-head">
+                <span class="preset-dock-label">
+                  <span class="section-title-dot"></span>
+                  雰囲気エフェクト
+                </span>
+                <button type="button" class="preset-dock-clear" id="resetAtmosBtn">解除</button>
+              </div>
             </div>
             <div class="preset-strip" id="atmosPresetList"></div>
           </div>
@@ -1222,11 +1289,17 @@
           <!-- 行2: 色味・トーン調整プリセット -->
           <div class="preset-dock-row">
             <div class="preset-dock-meta">
-              <span class="preset-dock-label">
-                <span class="section-title-dot" style="background: #e5a94c;"></span>
-                色味・トーン
-              </span>
-              <button type="button" class="preset-dock-clear" id="resetColorPresetBtn">解除</button>
+              <div class="preset-dock-meta-head">
+                <span class="preset-dock-label">
+                  <span class="section-title-dot" style="background: #e5a94c;"></span>
+                  色味・トーン
+                </span>
+                <button type="button" class="preset-dock-clear" id="resetColorPresetBtn">解除</button>
+              </div>
+              <div class="preset-tabs" role="tablist" aria-label="色味・トーンカテゴリ">
+                <button type="button" class="preset-tab active" id="colorTabBasic" data-color-tab="basic" role="tab" aria-selected="true">基本</button>
+                <button type="button" class="preset-tab" id="colorTabInsta" data-color-tab="insta" role="tab" aria-selected="false">インスタ風</button>
+              </div>
             </div>
             <div class="preset-strip" id="colorPresetList"></div>
           </div>
@@ -1596,12 +1669,13 @@
       ];
 
       /**
-       * B. 色味・トーン調整プリセット（Instagram風カラー）
+       * B. 色味・トーン調整プリセット（基本トーン ＋ インスタ風フィルター10種）
        * shaderId はGLSL側の u_colorPreset に対応
        */
       const COLOR_PRESETS = [
         {
           id: "none",
+          category: "all",
           shaderId: 0,
           name: "なし（標準）",
           swatch: "linear-gradient(135deg, #2b2f38 0%, #444a58 100%)",
@@ -1609,6 +1683,7 @@
         },
         {
           id: "teal-orange",
+          category: "basic",
           shaderId: 1,
           name: "シネマ・ティール＆オレンジ",
           swatch: "linear-gradient(135deg, #0d3e49 0%, #1d6b75 45%, #e88e42 100%)",
@@ -1616,6 +1691,7 @@
         },
         {
           id: "faded-film",
+          category: "basic",
           shaderId: 2,
           name: "フェード・フィルム",
           swatch: "linear-gradient(135deg, #3c3f45 0%, #7d7973 55%, #cfc5b8 100%)",
@@ -1623,6 +1699,7 @@
         },
         {
           id: "cool-blue",
+          category: "basic",
           shaderId: 3,
           name: "クール・ブルー",
           swatch: "linear-gradient(135deg, #1b2738 0%, #425a75 55%, #8ea4bc 100%)",
@@ -1630,6 +1707,7 @@
         },
         {
           id: "nostalgic-amber",
+          category: "basic",
           shaderId: 4,
           name: "ノスタルジック・アンバー",
           swatch: "linear-gradient(135deg, #3b2619 0%, #a66c3c 55%, #f5e2ba 100%)",
@@ -1637,6 +1715,7 @@
         },
         {
           id: "high-contrast-mono",
+          category: "basic",
           shaderId: 5,
           name: "ハイコントラスト・モノクロ",
           swatch: "linear-gradient(135deg, #0b0c0e 0%, #585c64 52%, #f1f3f6 100%)",
@@ -1644,10 +1723,102 @@
         },
         {
           id: "pastel-dreamy",
+          category: "basic",
           shaderId: 6,
           name: "パステル・ドリーミー",
           swatch: "linear-gradient(135deg, #755b8a 0%, #d4a6cb 52%, #a8e4ee 100%)",
           color: { exposure: 10, contrast: -18, saturation: -6, temperature: -6, tint: 16, fade: 26 }
+        },
+        /* --- インスタ風フィルター（10種） --- */
+        {
+          id: "clarendon",
+          category: "insta",
+          shaderId: 7,
+          name: "Clarendon",
+          desc: "明暗くっきり＆透明感のある淡いシアンハイライト",
+          swatch: "linear-gradient(135deg, #163047 0%, #3d8bb3 52%, #bfeaff 100%)",
+          color: { exposure: 4, contrast: 18, saturation: 16, temperature: -4, tint: 0, fade: 0 }
+        },
+        {
+          id: "lofi",
+          category: "insta",
+          shaderId: 8,
+          name: "Lo-Fi",
+          desc: "濃いシャドウと高彩度でメリハリ強調",
+          swatch: "radial-gradient(circle at 50% 45%, #ff8a3d 0%, #c93b4b 55%, #1d1522 100%)",
+          color: { exposure: -2, contrast: 26, saturation: 24, temperature: 6, tint: 2, fade: 0 }
+        },
+        {
+          id: "mayfair",
+          category: "insta",
+          shaderId: 9,
+          name: "Mayfair",
+          desc: "ほんのりピンク調と中央の柔らかな光",
+          swatch: "radial-gradient(circle at 50% 45%, #ffd9e2 0%, #e598ad 55%, #6b4358 100%)",
+          color: { exposure: 6, contrast: 6, saturation: 6, temperature: 8, tint: 14, fade: 6 }
+        },
+        {
+          id: "rise",
+          category: "insta",
+          shaderId: 10,
+          name: "Rise",
+          desc: "黄金色の柔らかな光が差し込むレトロ調",
+          swatch: "radial-gradient(circle at 50% 40%, #ffebb8 0%, #d99b56 58%, #593f2a 100%)",
+          color: { exposure: 6, contrast: -6, saturation: -4, temperature: 22, tint: 4, fade: 14 }
+        },
+        {
+          id: "earlybird",
+          category: "insta",
+          shaderId: 11,
+          name: "Earlybird",
+          desc: "温かなセピア調と丸いビネットのヴィンテージ感",
+          swatch: "radial-gradient(circle at 50% 50%, #e8cc9e 0%, #a87b4c 58%, #2e2016 100%)",
+          color: { exposure: 2, contrast: 8, saturation: -26, temperature: 28, tint: 4, fade: 16 }
+        },
+        {
+          id: "willow",
+          category: "insta",
+          shaderId: 12,
+          name: "Willow",
+          desc: "ほのかに紫を帯びた上品で柔らかなモノクロ",
+          swatch: "linear-gradient(135deg, #3c3440 0%, #8f8594 52%, #e6dfe8 100%)",
+          color: { exposure: 4, contrast: -12, saturation: -92, temperature: 4, tint: 10, fade: 18 }
+        },
+        {
+          id: "xpro2",
+          category: "insta",
+          shaderId: 13,
+          name: "X-Pro II",
+          desc: "クロスプロセス風の強いコントラストと濃い周辺減光",
+          swatch: "radial-gradient(circle at 50% 45%, #d9d068 0%, #4d7863 52%, #131c2e 100%)",
+          color: { exposure: 2, contrast: 28, saturation: 18, temperature: 10, tint: -8, fade: 0 }
+        },
+        {
+          id: "gingham",
+          category: "insta",
+          shaderId: 14,
+          name: "Gingham",
+          desc: "白っぽくくすんだマットな淡色ヴィンテージ",
+          swatch: "linear-gradient(135deg, #625b69 0%, #b5aebc 52%, #efe8e6 100%)",
+          color: { exposure: 6, contrast: -16, saturation: -20, temperature: -4, tint: 8, fade: 28 }
+        },
+        {
+          id: "lark",
+          category: "insta",
+          shaderId: 15,
+          name: "Lark",
+          desc: "赤を抑えて青と緑を引き立てる爽やかハイキー",
+          swatch: "linear-gradient(135deg, #2b5c63 0%, #63b5a4 52%, #d8f2ee 100%)",
+          color: { exposure: 10, contrast: 4, saturation: 4, temperature: -10, tint: -8, fade: 4 }
+        },
+        {
+          id: "juno",
+          category: "insta",
+          shaderId: 16,
+          name: "Juno",
+          desc: "赤・黄の暖色を鮮やかに際立たせ暗部を引き締め",
+          swatch: "linear-gradient(135deg, #1b384a 0%, #d46b48 55%, #ffd27a 100%)",
+          color: { exposure: 4, contrast: 16, saturation: 14, temperature: 12, tint: 2, fade: 0 }
         }
       ];
 
@@ -1718,6 +1889,7 @@
       const state = {
         atmosPresetId: "none",
         colorPresetId: "none",
+        colorTab: "basic",
         params: { ...DEFAULT_PARAMS },
         palette: { ...DEFAULT_PALETTE_CONFIG },
         glitchSeed: 1,
@@ -1896,7 +2068,7 @@
 
         uniform float u_aspect;        // width / height
         uniform int u_atmosPreset;     // 0:なし 1:ドリームコア 2:レトロ 3:サイバー 4:VHS 5:グリッチアート
-        uniform int u_colorPreset;     // 0:なし 1:ティール&オレンジ 2:フェード 3:クールブルー 4:アンバー 5:モノクロ 6:パステル
+        uniform int u_colorPreset;     // 0:なし 1-6:基本トーン 7-16:インスタ風フィルター10種
 
         uniform float u_intensity;     // 0.0 - 1.0
         uniform float u_exposure;      // -1.0 - 1.0
@@ -1973,8 +2145,33 @@
           );
         }
 
-        // 色味・トーン調整プリセット固有のカラーグレーディング
-        vec3 applyColorPreset(vec3 col, int preset) {
+        vec3 overlayBlend(vec3 base, vec3 blend) {
+          vec3 b = clamp(base, 0.0, 1.0);
+          vec3 l = clamp(blend, 0.0, 1.0);
+          return mix(2.0 * b * l, 1.0 - 2.0 * (1.0 - b) * (1.0 - l), step(0.5, b));
+        }
+
+        vec3 colorBurnBlend(vec3 base, vec3 blend) {
+          vec3 b = clamp(base, 0.0, 1.0);
+          vec3 l = max(clamp(blend, 0.0, 1.0), vec3(0.001));
+          return clamp(1.0 - (1.0 - b) / l, 0.0, 1.0);
+        }
+
+        vec3 sepiaTone(vec3 c) {
+          return clamp(vec3(
+            dot(c, vec3(0.393, 0.769, 0.189)),
+            dot(c, vec3(0.349, 0.686, 0.168)),
+            dot(c, vec3(0.272, 0.534, 0.131))
+          ), 0.0, 1.0);
+        }
+
+        float radialDist(vec2 uv) {
+          vec2 p = (uv - 0.5) * vec2(max(1.0, u_aspect * 0.85), max(1.0, 0.85 / max(0.3, u_aspect)));
+          return length(p) * 1.45;
+        }
+
+        // 色味・トーン調整プリセット固有のカラーグレーディング（基本6種 ＋ インスタ風10種）
+        vec3 applyColorPreset(vec3 col, vec2 uv, int preset) {
           float y = luma(col);
 
           if (preset == 1) {
@@ -2027,6 +2224,122 @@
             col = mix(vec3(0.5), col, 0.88);
             col = mix(col, screenBlend(col, lavenderPink * 0.28), sh * 0.68);
             col = mix(col, mix(col, softCyan, 0.25), hi * 0.58);
+          } else if (preset == 7) {
+            // 7. Clarendon（クラレンドン）：明暗くっきり・淡いシアンハイライト・透明感
+            vec3 scurve = col * col * (3.0 - 2.0 * col);
+            col = mix(col, scurve, 0.30);
+            float hi = smoothstep(0.32, 0.98, y);
+            float sh = 1.0 - smoothstep(0.0, 0.45, y);
+            vec3 cyanTint = vec3(0.50, 0.84, 0.98);
+            col = mix(col, overlayBlend(col, cyanTint), 0.16 + hi * 0.14);
+            col = mix(col, col * vec3(0.92, 0.97, 1.04), sh * 0.35);
+            col = mix(vec3(luma(col)), col, 1.08);
+          } else if (preset == 8) {
+            // 8. Lo-Fi（ローファイ）：深いシャドウ・高彩度・周辺引き締め
+            vec3 rich = pow(max(col, vec3(0.0)), vec3(1.10));
+            vec3 scurve = rich * rich * (3.0 - 2.0 * rich);
+            col = mix(rich, scurve, 0.34);
+            col = mix(vec3(luma(col)), col, 1.16);
+            col *= vec3(1.03, 1.00, 0.96);
+            float dist = radialDist(uv);
+            float vig = smoothstep(0.50, 1.32, dist);
+            col *= 1.0 - vig * 0.36;
+          } else if (preset == 9) {
+            // 9. Mayfair（メイフェア）：ほんのりピンク調・中央の明るい光・柔らか暖色ビネット
+            float dist = radialDist(uv);
+            float centerGlow = 1.0 - smoothstep(0.0, 0.95, dist);
+            float edgeVig = smoothstep(0.52, 1.32, dist);
+            vec3 roseTint = vec3(1.0, 0.80, 0.86);
+            vec3 warmCenter = vec3(1.0, 0.92, 0.88);
+            col = mix(col, screenBlend(col, warmCenter * 0.22), centerGlow * 0.52);
+            col = mix(col, softLight(col, roseTint), 0.34);
+            col = mix(col, col * vec3(0.92, 0.80, 0.84), edgeVig * 0.42);
+          } else if (preset == 10) {
+            // 10. Rise（ライズ）：黄金色の柔らかい光・温かみのあるレトロ調
+            float dist = radialDist(uv);
+            float glow = 1.0 - smoothstep(0.0, 1.15, dist);
+            float edge = smoothstep(0.58, 1.35, dist);
+            vec3 golden = vec3(1.0, 0.85, 0.58);
+            vec3 warmSepia = sepiaTone(col);
+            col = mix(col, warmSepia, 0.16);
+            col = mix(col, screenBlend(col, golden * 0.26), 0.38 + glow * 0.26);
+            col = mix(col, softLight(col, vec3(0.96, 0.82, 0.64)), 0.24);
+            col = col * 0.95 + vec3(0.04, 0.032, 0.022);
+            col *= 1.0 - edge * 0.22;
+          } else if (preset == 11) {
+            // 11. Earlybird（アーリーバード）：温かなセピア調＋丸いビネット
+            float dist = radialDist(uv);
+            float centerWarm = 1.0 - smoothstep(0.0, 0.92, dist);
+            float vig = smoothstep(0.40, 1.24, dist);
+            vec3 sep = sepiaTone(col);
+            col = mix(col, sep, 0.44);
+            col = mix(col, overlayBlend(col, vec3(0.95, 0.82, 0.62)), centerWarm * 0.24);
+            col = col * 0.94 + vec3(0.045, 0.030, 0.015);
+            vec3 borderTint = vec3(0.24, 0.16, 0.11);
+            col = mix(col, col * mix(vec3(1.0), borderTint, 0.78), vig * 0.76);
+          } else if (preset == 12) {
+            // 12. Willow（ウィロー）：上品で柔らかい低コントラストモノクロ＋淡い紫ニュアンス
+            float mono = dot(col, vec3(0.299, 0.587, 0.114));
+            float softMono = mix(0.5, mono, 0.84) + 0.03;
+            vec3 monoCol = vec3(clamp(softMono, 0.0, 1.0));
+            vec3 shadowPlum = vec3(0.20, 0.17, 0.21);
+            vec3 highlightLilac = vec3(0.97, 0.94, 0.98);
+            float sh = 1.0 - smoothstep(0.0, 0.55, mono);
+            float hi = smoothstep(0.45, 1.0, mono);
+            monoCol = mix(monoCol, screenBlend(monoCol, shadowPlum * 0.42), sh * 0.55);
+            monoCol = mix(monoCol, monoCol * highlightLilac, hi * 0.65);
+            col = mix(col, monoCol, 0.92);
+            float dist = radialDist(uv);
+            col *= 1.0 - smoothstep(0.62, 1.38, dist) * 0.16;
+          } else if (preset == 13) {
+            // 13. X-Pro II（エックスプロツー）：クロスプロセス風コントラスト＋強い周辺減光
+            float dist = radialDist(uv);
+            float vig = smoothstep(0.36, 1.24, dist);
+            // チャンネル別クロスプロセスカーブ（明部ゴールド・暗部クールブルー）
+            vec3 xp;
+            xp.r = smoothstep(0.03, 0.94, col.r);
+            xp.g = smoothstep(0.02, 0.96, col.g);
+            xp.b = mix(0.06, 0.90, col.b);
+            col = mix(col, xp, 0.52);
+            float hi = smoothstep(0.38, 1.0, y);
+            float sh = 1.0 - smoothstep(0.0, 0.48, y);
+            col = mix(col, overlayBlend(col, vec3(0.95, 0.92, 0.56)), hi * 0.26);
+            col = mix(col, mix(col, vec3(0.10, 0.16, 0.34), 0.32), sh * 0.45);
+            vec3 burned = colorBurnBlend(col, vec3(0.84, 0.84, 0.88));
+            col = mix(col, burned, vig * 0.34);
+            col *= 1.0 - vig * 0.52;
+          } else if (preset == 14) {
+            // 14. Gingham（ギンガム）：白っぽくくすんだマットなヴィンテージ調
+            col = mix(vec3(y), col, 0.84);
+            col = mix(vec3(0.52), col, 0.84);
+            vec3 lavenderHaze = vec3(0.90, 0.87, 0.92);
+            col = mix(col, softLight(col, lavenderHaze), 0.44);
+            col = mix(col, screenBlend(col, vec3(0.20, 0.19, 0.21)), 0.34);
+            col = min(col, vec3(0.95));
+          } else if (preset == 15) {
+            // 15. Lark（ラーク）：赤味を抑え、青・緑を明るく引き立てる爽やかハイキー
+            float redMask = clamp((col.r - max(col.g, col.b)) * 1.8, 0.0, 1.0);
+            float coolMask = clamp((max(col.g, col.b) - col.r) * 1.6, 0.0, 1.0);
+            // 赤・ピンクの彩度を穏やかに抑える
+            col = mix(col, mix(vec3(y), col, 0.72), redMask * 0.58);
+            // 青・緑の鮮やかさと明るさを引き上げる
+            vec3 coolBoost = col * vec3(0.96, 1.06, 1.09);
+            col = mix(col, coolBoost, 0.32 + coolMask * 0.42);
+            // 全体を軽やかにハイキー寄りへ
+            col = mix(col, screenBlend(col, vec3(0.12, 0.16, 0.17)), 0.30);
+          } else if (preset == 16) {
+            // 16. Juno（ジュノ）：赤・黄の暖色を鮮やかに際立たせ、暗部はクールに引き締め
+            float warmMask = clamp((col.r - col.b) * 1.45 + (col.g - col.b) * 0.35, 0.0, 1.0);
+            float sh = 1.0 - smoothstep(0.0, 0.45, y);
+            float hi = smoothstep(0.42, 1.0, y);
+            vec3 scurve = col * col * (3.0 - 2.0 * col);
+            col = mix(col, scurve, 0.26);
+            // 暖色系を鮮やかにポップさせる
+            vec3 warmPop = mix(vec3(luma(col)), col, 1.24) * vec3(1.06, 1.02, 0.95);
+            col = mix(col, warmPop, warmMask * 0.55);
+            // 暗部にわずかなクールティントでメリハリ
+            col = mix(col, col * vec3(0.92, 0.98, 1.06), sh * 0.38);
+            col = mix(col, screenBlend(col, vec3(0.98, 0.88, 0.70) * 0.16), hi * 0.35);
           }
           return clamp(col, 0.0, 1.0);
         }
@@ -2254,7 +2567,7 @@
 
           // 3. 色味・トーン調整プリセット適用
           if (u_colorPreset > 0) {
-            col = applyColorPreset(col, u_colorPreset);
+            col = applyColorPreset(col, uv, u_colorPreset);
           }
 
           // 3.5. 独立・配色パターン（暗部＋アクセント2色）適用
@@ -2913,6 +3226,8 @@
         valPaletteHue: document.getElementById("val-paletteHue"),
         atmosPresetList: document.getElementById("atmosPresetList"),
         colorPresetList: document.getElementById("colorPresetList"),
+        colorTabBasic: document.getElementById("colorTabBasic"),
+        colorTabInsta: document.getElementById("colorTabInsta"),
         customPresetForm: document.getElementById("customPresetForm"),
         customPresetName: document.getElementById("customPresetName"),
         customPresetList: document.getElementById("customPresetList"),
@@ -3046,6 +3361,36 @@
         });
       }
 
+      function syncColorTabUI() {
+        const activePreset = COLOR_PRESETS.find((p) => p.id === state.colorPresetId);
+        const activeCat = activePreset && activePreset.id !== "none" ? activePreset.category : null;
+
+        const tabs = [
+          { el: els.colorTabBasic, tab: "basic" },
+          { el: els.colorTabInsta, tab: "insta" }
+        ];
+        for (const { el, tab } of tabs) {
+          if (!el) continue;
+          const isCurrent = state.colorTab === tab;
+          el.classList.toggle("active", isCurrent);
+          el.setAttribute("aria-selected", String(isCurrent));
+          el.classList.toggle("has-selection", activeCat === tab);
+        }
+
+        els.colorPresetList.querySelectorAll(".preset-card").forEach((btn) => {
+          const cat = btn.dataset.category || "basic";
+          btn.hidden = cat !== "all" && cat !== state.colorTab;
+        });
+      }
+
+      function setColorTab(tab) {
+        if (tab !== "basic" && tab !== "insta") return;
+        if (state.colorTab === tab) return;
+        state.colorTab = tab;
+        syncColorTabUI();
+        els.colorPresetList.scrollLeft = 0;
+      }
+
       function syncPresetCardsUI() {
         els.atmosPresetList.querySelectorAll(".preset-card").forEach((btn) => {
           btn.classList.toggle("active", btn.dataset.presetId === state.atmosPresetId);
@@ -3053,6 +3398,7 @@
         els.colorPresetList.querySelectorAll(".preset-card").forEach((btn) => {
           btn.classList.toggle("active", btn.dataset.presetId === state.colorPresetId);
         });
+        syncColorTabUI();
         syncPaletteUI();
       }
 
@@ -3088,7 +3434,8 @@
           btn.type = "button";
           btn.className = "preset-card";
           btn.dataset.presetId = preset.id;
-          btn.title = preset.name;
+          btn.dataset.category = preset.category || "basic";
+          btn.title = preset.desc ? `${preset.name} — ${preset.desc}` : preset.name;
           btn.innerHTML = `
             <div class="preset-swatch" style="background: ${preset.swatch};"></div>
             <span class="preset-name">${preset.name}</span>
@@ -3166,6 +3513,9 @@
         const preset = COLOR_PRESETS.find((p) => p.id === id);
         if (!preset) return;
         state.colorPresetId = preset.id;
+        if (preset.category === "basic" || preset.category === "insta") {
+          state.colorTab = preset.category;
+        }
         for (const key of COLOR_KEYS) {
           state.params[key] = preset.color[key];
         }
@@ -3205,6 +3555,8 @@
 
         els.resetAtmosBtn.addEventListener("click", () => selectAtmosPreset("none"));
         els.resetColorPresetBtn.addEventListener("click", () => selectColorPreset("none"));
+        els.colorTabBasic.addEventListener("click", () => setColorTab("basic"));
+        els.colorTabInsta.addEventListener("click", () => setColorTab("insta"));
 
         els.resetColorSlidersBtn.addEventListener("click", () => {
           for (const key of COLOR_KEYS) state.params[key] = DEFAULT_PARAMS[key];
@@ -3583,6 +3935,10 @@
           main.addEventListener("click", () => {
             state.atmosPresetId = item.atmosPresetId || "none";
             state.colorPresetId = item.colorPresetId || "none";
+            const loadedColorPreset = COLOR_PRESETS.find((p) => p.id === state.colorPresetId);
+            if (loadedColorPreset && (loadedColorPreset.category === "basic" || loadedColorPreset.category === "insta")) {
+              state.colorTab = loadedColorPreset.category;
+            }
             state.params = { ...DEFAULT_PARAMS, ...(item.params || {}) };
             if (item.palette) {
               state.palette = { ...DEFAULT_PALETTE_CONFIG, ...item.palette };
